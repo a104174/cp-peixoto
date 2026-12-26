@@ -174,8 +174,8 @@ export function QuotePdfButton({
           <label className="bo-field bo-field-full" htmlFor="client-pdf-work-description">
             Descrição dos trabalhos
             <textarea
-              autoFocus
               className="bo-input bo-textarea bo-pdf-work-description"
+              data-autofocus={descriptionLocked ? undefined : true}
               id="client-pdf-work-description"
               maxLength={20_000}
               onChange={(event) => setWorkDescription(event.target.value)}

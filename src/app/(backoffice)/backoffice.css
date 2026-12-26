@@ -1657,9 +1657,12 @@ select.bo-input {
 .bo-dialog-backdrop {
   position: fixed;
   z-index: 1000;
-  inset: 0;
+  top: var(--bo-visible-top, 0px);
+  right: 0;
+  left: 0;
   display: grid;
   overflow-y: auto;
+  height: var(--bo-visible-height, 100%);
   background: rgb(38 38 36 / 45%);
   animation: bo-fade 140ms ease-out;
 }
@@ -1668,7 +1671,16 @@ select.bo-input {
 }
 .bo-dialog-backdrop.is-side {
   overflow: hidden;
+  grid-template-rows: minmax(0, 1fr);
   justify-items: end;
+}
+/* With the keyboard open, only the free area is used; the rest stays dimmed. */
+.bo-dialog-backdrop[data-keyboard] {
+  --bo-safe-bottom: 0px;
+  box-shadow: 0 0 0 100vmax rgb(38 38 36 / 45%);
+}
+[data-bo-dialog]:focus {
+  outline: 0;
 }
 .bo-dialog {
   display: grid;
@@ -1693,8 +1705,7 @@ select.bo-input {
   display: flex;
   width: 100%;
   max-width: 480px;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   flex-direction: column;
   background: var(--bo-surface);
 }
@@ -1842,6 +1853,12 @@ select.bo-input {
 
 /* ---------- Phones: shorter buttons beside the large titles ---------- */
 @media (max-width: 720px) {
+  [data-keyboard] .bo-dialog-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-keyboard] .bo-dialog-actions .bo-button:last-child {
+    order: 0;
+  }
   .bo-phone-hidden {
     position: absolute;
     width: 1px;
@@ -2371,6 +2388,46 @@ select.bo-input {
   }
   .bo-input:hover:not(:focus, :disabled, [aria-invalid="true"], .is-overridden) {
     border-color: var(--bo-border-strong);
+  }
+}
+
+/* ---------- Dialogs while the on-screen keyboard is open ---------- */
+[data-keyboard] .bo-pdf-work-description {
+  height: clamp(96px, calc(var(--bo-visible-height) - 300px), 240px);
+  min-height: 0;
+}
+/* Very little height (device on its side): what is being typed comes first. */
+.bo-dialog-backdrop.is-center[data-short] {
+  padding-block: 8px;
+}
+[data-short] .bo-dialog {
+  gap: 8px;
+  padding-block: 16px;
+}
+[data-short] .bo-client-pdf-dialog > :is(h2, h2 + p) {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+[data-short] .bo-pdf-work-description {
+  height: clamp(64px, calc(var(--bo-visible-height) - 210px), 240px);
+}
+[data-short] .bo-dialog-actions {
+  margin-top: 0;
+}
+[data-short] .bo-panel {
+  overflow-y: auto;
+}
+[data-short] .bo-panel-body {
+  flex: none;
+  overflow: visible;
+}
+/* iPhone and iPad can float a bar of shortcuts over the page, above the keys. */
+@supports (-webkit-touch-callout: none) {
+  [data-keyboard] :is(.bo-dialog, .bo-panel-footer) {
+    padding-bottom: 60px;
   }
 }
 

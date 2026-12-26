@@ -21,6 +21,44 @@ function getFocusableElements(dialog: HTMLElement): HTMLElement[] {
   );
 }
 
+/** Anything smaller is a browser toolbar moving, not a keyboard. */
+const MIN_KEYBOARD_HEIGHT_PX = 120;
+/** Below this there is no room for a fixed header and footer. */
+const SHORT_HEIGHT_PX = 420;
+
+/**
+ * Keeps the backdrop on the part of the screen the on-screen keyboard leaves
+ * free. Phones and tablets draw the keyboard over the page without resizing it.
+ */
+function followVisibleArea(backdrop: HTMLElement): () => void {
+  const viewport = window.visualViewport;
+  if (!viewport) return () => {};
+
+  function update() {
+    if (!viewport) return;
+    // While zoomed in, the visible area says nothing about the keyboard.
+    const covered = document.documentElement.clientHeight - viewport.height;
+    const keyboardOpen = viewport.scale < 1.05 && covered > MIN_KEYBOARD_HEIGHT_PX;
+    backdrop.toggleAttribute("data-keyboard", keyboardOpen);
+    backdrop.toggleAttribute("data-short", keyboardOpen && viewport.height < SHORT_HEIGHT_PX);
+    if (keyboardOpen) {
+      backdrop.style.setProperty("--bo-visible-top", `${viewport.offsetTop}px`);
+      backdrop.style.setProperty("--bo-visible-height", `${viewport.height}px`);
+    } else {
+      backdrop.style.removeProperty("--bo-visible-top");
+      backdrop.style.removeProperty("--bo-visible-height");
+    }
+  }
+
+  update();
+  viewport.addEventListener("resize", update);
+  viewport.addEventListener("scroll", update);
+  return () => {
+    viewport.removeEventListener("resize", update);
+    viewport.removeEventListener("scroll", update);
+  };
+}
+
 const subscribeToNothing = () => () => {};
 
 export function BackofficeDialog({
@@ -53,12 +91,18 @@ export function BackofficeDialog({
     document.body.style.overflow = "hidden";
     if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`;
 
-    const focusable = dialog ? getFocusableElements(dialog) : [];
-    // On touch screens, focusing a field would open the keyboard right away.
-    const preferred = window.matchMedia("(pointer: fine)").matches
-      ? dialog?.querySelector<HTMLElement>("[data-autofocus]")
-      : null;
-    (preferred ?? focusable[0])?.focus();
+    const stopFollowing = backdropRef.current ? followVisibleArea(backdropRef.current) : null;
+
+    if (dialog) {
+      // On touch screens, focusing a field would open the keyboard right away,
+      // so the dialog itself takes the focus.
+      const withMouse = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+      dialog.tabIndex = -1;
+      const target = withMouse
+        ? dialog.querySelector<HTMLElement>("[data-autofocus]") ?? getFocusableElements(dialog)[0]
+        : null;
+      (target ?? dialog).focus({ preventScroll: true });
+    }
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -74,7 +118,7 @@ export function BackofficeDialog({
       const last = controls.at(-1);
       if (!first || !last) return;
 
-      if (event.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -87,6 +131,7 @@ export function BackofficeDialog({
 
     return () => {
       document.removeEventListener("keydown", onKeyDown);
+      stopFollowing?.();
       document.body.style.overflow = previousOverflow;
       document.body.style.paddingRight = previousPaddingRight;
       previouslyFocused?.focus();
