@@ -1,6 +1,14 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { IBM_Plex_Sans } from "next/font/google";
 
 import "./backoffice.css";
+
+const backofficeFont = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--bo-font",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -14,13 +22,17 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: "#1a1d1b",
+  viewportFit: "cover",
+};
+
 export default function BackofficeRootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-PT">
+    <html className={backofficeFont.variable} lang="pt-PT">
       <body className="backoffice-body">{children}</body>
     </html>
   );
 }
-

@@ -165,8 +165,7 @@ export function QuotePdfButton({
           onSubmit={generateClientPdf}
           role="dialog"
         >
-          <p className="bo-eyebrow">Documento para o cliente</p>
-          <h2 id="client-pdf-title">PDF para cliente</h2>
+          <h2 id="client-pdf-title">PDF cliente</h2>
           <p id="client-pdf-description-help">
             {descriptionLocked
               ? "Orçamento pago: o PDF usa a descrição já guardada, que não pode ser alterada."

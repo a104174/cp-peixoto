@@ -15,6 +15,9 @@ import type { FieldErrors } from "@/lib/backoffice/validation";
 import { ConfirmDialog } from "./confirm-dialog";
 import { FormFieldError } from "./form-field-error";
 import { BackofficeIcon } from "./backoffice-icon";
+import { FormPanel } from "./form-panel";
+import { SearchField } from "./search-field";
+import { Toast, type Feedback } from "./toast";
 
 type ClientForm = {
   name: string;
@@ -69,9 +72,11 @@ function clientFromForm(formData: FormData, id: string, active = true): ClientSu
 export function ClientManager({
   initialClients,
   initialEditId,
+  startCreating = false,
 }: {
   initialClients: ClientSummary[];
   initialEditId?: string;
+  startCreating?: boolean;
 }) {
   const router = useRouter();
   const initialEditClient = initialClients.find((client) => client.id === initialEditId);
@@ -80,10 +85,18 @@ export function ClientManager({
   const [showInactive, setShowInactive] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(initialEditClient?.id ?? null);
   const [form, setForm] = useState<ClientForm>(() => initialEditClient ? formFromClient(initialEditClient) : emptyForm);
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [panelOpen, setPanelOpen] = useState(startCreating || Boolean(initialEditClient));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [clientToArchive, setClientToArchive] = useState<ClientSummary | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // The menu can ask for a new record while this page is already open.
+  const [createRequested, setCreateRequested] = useState(startCreating);
+  if (createRequested !== startCreating) {
+    setCreateRequested(startCreating);
+    if (startCreating) startCreate();
+  }
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("pt-PT");
@@ -100,11 +113,27 @@ export function ClientManager({
     );
   }, [clients, query, showInactive]);
 
+  function hidePanel() {
+    setPanelOpen(false);
+    // Forget the request, so that the menu can ask for it again.
+    if (startCreating) router.replace("/backoffice/clientes", { scroll: false });
+  }
+
   function startCreate() {
     setEditingId(null);
     setForm(emptyForm);
     setFeedback(null);
     setFieldErrors({});
+    setPanelOpen(true);
+  }
+
+  function closePanel() {
+    hidePanel();
+    setFeedback(null);
+    // Opened from the client page: go back there.
+    if (initialEditClient && editingId === initialEditClient.id) {
+      router.push(`/backoffice/clientes/${initialEditClient.id}`);
+    }
   }
 
   function startEdit(client: ClientSummary) {
@@ -112,7 +141,7 @@ export function ClientManager({
     setForm(formFromClient(client));
     setFeedback(null);
     setFieldErrors({});
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setPanelOpen(true);
   }
 
   function updateField(field: keyof ClientForm, value: string) {
@@ -163,8 +192,11 @@ export function ClientManager({
           );
         });
       }
-      setEditingId(null);
-      setForm(emptyForm);
+      hidePanel();
+      if (initialEditClient && editingId === initialEditClient.id) {
+        router.push(`/backoffice/clientes/${initialEditClient.id}`);
+        return;
+      }
       router.refresh();
     });
   }
@@ -192,65 +224,117 @@ export function ClientManager({
     });
   }
 
-  function openClient(clientId: string) {
-    router.push(`/backoffice/clientes/${clientId}`);
-  }
-
   function handleClientRowClick(
     event: React.MouseEvent<HTMLTableRowElement>,
     clientId: string,
   ) {
     const target = event.target as HTMLElement;
     if (target.closest("a,button,input,select,textarea")) return;
-    openClient(clientId);
+    router.push(`/backoffice/clientes/${clientId}`);
   }
 
-  function handleClientRowKeyDown(
-    event: React.KeyboardEvent<HTMLTableRowElement>,
-    clientId: string,
-  ) {
-    if (event.target !== event.currentTarget) return;
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    openClient(clientId);
-  }
+  const editingClient = clients.find((client) => client.id === editingId) ?? null;
 
   return (
     <div className="bo-page">
       <div className="bo-page-heading">
-        <div>
-          <p className="bo-eyebrow">Base operacional</p>
-          <h1>Clientes</h1>
-          <p className="bo-muted">Contactos associados aos seus orçamentos.</p>
-        </div>
+        <h1>Clientes</h1>
         <button className="bo-button bo-button-primary" onClick={startCreate} type="button">
-          <BackofficeIcon name="plus" size={16} /> Novo cliente
+          <BackofficeIcon name="plus" size={18} /> Novo cliente
         </button>
       </div>
 
-      <div className="bo-manager-layout bo-manager-layout-clients">
-      <section className="bo-card bo-form-card bo-manager-form">
-        <div className="bo-section-heading">
-          <div>
-            <p className="bo-eyebrow">{editingId ? "Editar" : "Criar"}</p>
-            <h2>{editingId ? "Dados do cliente" : "Novo cliente"}</h2>
+      <div className="bo-toolbar">
+        <SearchField
+          id="client-search"
+          label="Pesquisar clientes"
+          onChange={setQuery}
+          placeholder="Nome, contacto ou localidade"
+          value={query}
+        />
+        <label className="bo-check-label">
+          <input checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} type="checkbox" />
+          Mostrar arquivados
+        </label>
+      </div>
+
+      <section className="bo-card bo-list-card">
+        {filtered.length === 0 ? (
+          <div className="bo-empty-state">
+            <h2>{query ? "Nenhum cliente encontrado" : "Ainda não existem clientes"}</h2>
+            <p>{query ? "Tente outro termo de pesquisa." : "Os clientes criados aparecem aqui."}</p>
           </div>
-          {editingId ? (
-            <button className="bo-button bo-button-ghost" onClick={startCreate} type="button">
-              Cancelar
-            </button>
-          ) : null}
-        </div>
-        <form className="bo-manager-form-body" onSubmit={submit}>
-          <fieldset className="bo-form-group">
-            <legend>Identificação</legend>
-            <div className="bo-form-grid">
+        ) : (
+          <>
+            <p className="bo-list-head">{filtered.length} {filtered.length === 1 ? "cliente" : "clientes"}</p>
+            <table className="bo-table">
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Email</th>
+                  <th>Telefone</th>
+                  <th>Localidade</th>
+                  <th><span className="bo-sr-only">Ações</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((client) => (
+                  <tr
+                    className={`is-clickable${client.is_active ? "" : " is-inactive"}`}
+                    key={client.id}
+                    onClick={(event) => handleClientRowClick(event, client.id)}
+                  >
+                    <td className="is-main">
+                      <Link className="bo-table-primary-link" href={`/backoffice/clientes/${client.id}`}>{client.name}</Link>
+                      {!client.is_active ? <span className="bo-tag">Arquivado</span> : null}
+                      <small className="bo-table-meta">
+                        {client.phone || client.email ? <BackofficeIcon name={client.phone ? "phone" : "mail"} size={14} /> : null}
+                        {[client.phone ?? client.email, client.locality].filter(Boolean).join(" · ") || "Sem contacto"}
+                      </small>
+                    </td>
+                    <td>{client.email ? <a className="bo-table-link is-contact" href={`mailto:${client.email}`}>{client.email}</a> : "—"}</td>
+                    <td>{client.phone ? <a className="bo-table-link is-contact" href={`tel:${client.phone.replace(/[^+\d]/g, "")}`}>{client.phone}</a> : "—"}</td>
+                    <td>{client.locality ?? "—"}</td>
+                    <td className="is-actions">
+                      <button aria-label={`Editar ${client.name}`} className="bo-link-button" onClick={() => startEdit(client)} type="button">
+                        Editar
+                      </button>
+                    </td>
+                    <td aria-hidden="true" className="is-arrow"><BackofficeIcon name="arrow" size={16} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+      </section>
+
+      <FormPanel
+        error={feedback?.type === "error" ? feedback.message : null}
+        onClose={closePanel}
+        onSubmit={submit}
+        open={panelOpen}
+        pending={isPending}
+        secondaryAction={editingClient ? {
+          label: editingClient.is_active ? "Arquivar" : "Reativar",
+          onClick: () => {
+            hidePanel();
+            if (editingClient.is_active) setClientToArchive(editingClient);
+            else toggle(editingClient);
+          },
+        } : null}
+        submitLabel={editingId ? "Guardar" : "Criar cliente"}
+        title={editingId ? "Editar cliente" : "Novo cliente"}
+      >
+        <div className="bo-form-grid">
           <label className="bo-field-wide">
-            Nome *
+            Nome
             <input
               aria-describedby={fieldErrors.name ? "client-name-error" : undefined}
               aria-invalid={Boolean(fieldErrors.name)}
+              autoComplete="off"
               className="bo-input"
+              data-autofocus
               name="name"
               onChange={(event) => updateField("name", event.target.value)}
               required
@@ -258,7 +342,17 @@ export function ClientManager({
             />
             <FormFieldError id="client-name-error" message={fieldErrors.name} />
           </label>
-          <label>
+          <label className="bo-field-wide">
+            Telefone
+            <input
+              className="bo-input"
+              name="phone"
+              onChange={(event) => updateField("phone", event.target.value)}
+              type="tel"
+              value={form.phone}
+            />
+          </label>
+          <label className="bo-field-wide">
             Email
             <input
               aria-describedby={fieldErrors.email ? "client-email-error" : undefined}
@@ -270,29 +364,6 @@ export function ClientManager({
               value={form.email}
             />
             <FormFieldError id="client-email-error" message={fieldErrors.email} />
-          </label>
-          <label>
-            Telefone
-            <input
-              className="bo-input"
-              name="phone"
-              onChange={(event) => updateField("phone", event.target.value)}
-              value={form.phone}
-            />
-          </label>
-            </div>
-          </fieldset>
-          <fieldset className="bo-form-group">
-            <legend>Morada</legend>
-            <div className="bo-form-grid">
-          <label>
-            Localidade
-            <input
-              className="bo-input"
-              name="locality"
-              onChange={(event) => updateField("locality", event.target.value)}
-              value={form.locality}
-            />
           </label>
           <label className="bo-field-wide">
             Morada
@@ -312,12 +383,16 @@ export function ClientManager({
               value={form.postalCode}
             />
           </label>
-            </div>
-          </fieldset>
-          <fieldset className="bo-form-group">
-            <legend>Notas</legend>
-            <div className="bo-form-grid">
-          <label className="bo-field-wide bo-field-full">
+          <label>
+            Localidade
+            <input
+              className="bo-input"
+              name="locality"
+              onChange={(event) => updateField("locality", event.target.value)}
+              value={form.locality}
+            />
+          </label>
+          <label className="bo-field-wide">
             Notas
             <textarea
               className="bo-input bo-textarea"
@@ -327,101 +402,18 @@ export function ClientManager({
               value={form.notes}
             />
           </label>
-            </div>
-          </fieldset>
-          <div className="bo-form-actions">
-            <button className="bo-button bo-button-primary" disabled={isPending} type="submit">
-              {isPending ? "A guardar…" : editingId ? "Guardar alterações" : "Criar cliente"}
-            </button>
-            {feedback ? (
-              <p aria-live="polite" className={`bo-form-feedback is-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.message}</p>
-            ) : null}
-          </div>
-        </form>
-      </section>
-
-      <section className="bo-card bo-manager-list">
-        <div className="bo-toolbar bo-toolbar-inline">
-          <label className="bo-sr-only" htmlFor="client-search">Pesquisar clientes</label>
-          <div className="bo-search-control">
-            <BackofficeIcon className="bo-search-icon" name="search" size={17} />
-            <input className="bo-input bo-search-input" id="client-search" onChange={(event) => setQuery(event.target.value)} placeholder="Pesquisar clientes..." type="search" value={query} />
-            {query ? <button aria-label="Limpar pesquisa" className="bo-search-clear" onClick={() => setQuery("")} type="button">×</button> : null}
-          </div>
-          <label className="bo-check-label">
-            <input checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} type="checkbox" />
-            Mostrar inativos
-          </label>
-          <span className="bo-result-count">{filtered.length} registo(s)</span>
         </div>
-        {filtered.length === 0 ? (
-          <div className="bo-empty-state">
-            <h2>{query ? "Nenhum cliente encontrado" : "Ainda não existem clientes"}</h2>
-            <p>{query ? "Tente outro termo de pesquisa." : "Crie o primeiro cliente acima."}</p>
-            {!query ? <button className="bo-button bo-button-secondary" onClick={startCreate} type="button">+ Novo cliente</button> : null}
-          </div>
-        ) : (
-          <div className="bo-table-wrap">
-            <table className="bo-table">
-              <thead>
-                <tr>
-                  <th>Nome</th>
-                  <th>Contacto</th>
-                  <th>Localidade</th>
-                  <th>Estado</th>
-                  <th><span className="bo-sr-only">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((client) => (
-                  <tr
-                    aria-label={`Abrir ficha de ${client.name}`}
-                    className={`bo-client-row${!client.is_active ? " is-inactive" : ""}`}
-                    key={client.id}
-                    onClick={(event) => handleClientRowClick(event, client.id)}
-                    onKeyDown={(event) => handleClientRowKeyDown(event, client.id)}
-                    tabIndex={0}
-                  >
-                    <td data-label="Nome"><Link className="bo-table-primary-link" href={`/backoffice/clientes/${client.id}`}>{client.name}</Link></td>
-                    <td data-label="Contacto">
-                      <span>{client.email ?? "—"}</span>
-                      {client.phone ? <small className="bo-table-subtext">{client.phone}</small> : null}
-                    </td>
-                    <td data-label="Localidade">{client.locality ?? "—"}</td>
-                    <td data-label="Estado">
-                      <span className={`bo-status ${client.is_active ? "is-active" : "is-inactive"}`}>
-                        {client.is_active ? "Ativo" : "Inativo"}
-                      </span>
-                    </td>
-                    <td data-label="Ações">
-                      <div className="bo-inline-actions">
-                        <button className="bo-link-button" onClick={(event) => { event.stopPropagation(); startEdit(client); }} type="button">
-                          <BackofficeIcon name="edit" size={14} /> Editar
-                        </button>
-                        <button className="bo-link-button bo-link-danger" disabled={isPending} onClick={(event) => { event.stopPropagation(); if (client.is_active) { setClientToArchive(client); } else { toggle(client); } }} type="button">
-                          <BackofficeIcon name="archive" size={14} /> {client.is_active ? "Arquivar" : "Reativar"}
-                        </button>
-                        <Link aria-label={`Abrir ficha de ${client.name}`} className="bo-client-row-chevron" href={`/backoffice/clientes/${client.id}`}>
-                          <BackofficeIcon name="arrow" size={16} />
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-      </div>
+      </FormPanel>
       <ConfirmDialog
         confirmLabel="Arquivar cliente"
         description="O cliente deixará de aparecer por defeito nas pesquisas. Os orçamentos existentes não serão alterados."
         onCancel={() => setClientToArchive(null)}
         onConfirm={() => clientToArchive && toggle(clientToArchive)}
         open={Boolean(clientToArchive)}
+        pending={isPending}
         title="Arquivar este cliente?"
       />
+      <Toast feedback={panelOpen ? null : feedback} onDismiss={() => setFeedback(null)} />
     </div>
   );
 }

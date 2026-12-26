@@ -23,6 +23,17 @@ function groupedInteger(value: string): string {
   )}`;
 }
 
+/** Swiss-style date (dd.mm.yyyy), the same format used in the PDFs. */
+export function formatDate(value: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : "—";
+}
+
+/** dd.mm.yy, for lines where space is short. */
+export function formatShortDate(value: string | null | undefined): string {
+  return formatDate(value).replace(/\d{2}(\d{2})$/, "$1");
+}
+
 export function formatMoney(value: string | number | null | undefined): string {
   const decimal = new Decimal(String(value ?? "0").replace(",", "."));
   const fixed = decimal.toFixed(2);

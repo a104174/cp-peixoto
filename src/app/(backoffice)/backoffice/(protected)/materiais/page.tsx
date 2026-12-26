@@ -3,9 +3,12 @@ import { listMaterials } from "@/lib/backoffice/data";
 
 export const dynamic = "force-dynamic";
 
-export default async function MaterialsPage() {
-  const materials = await listMaterials(true);
+export default async function MaterialsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ novo?: string }>;
+}) {
+  const [materials, params] = await Promise.all([listMaterials(true), searchParams]);
 
-  return <MaterialManager initialMaterials={materials} />;
+  return <MaterialManager initialMaterials={materials} startCreating={params.novo === "1"} />;
 }
-

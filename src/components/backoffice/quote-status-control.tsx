@@ -66,7 +66,7 @@ export function QuoteStatusControl({
     return (
       <section aria-label="Estado do orçamento" className="bo-quote-status is-locked">
         <QuoteStatusBadge status="paid" />
-        <p>Orçamento pago e bloqueado. Pode consultar e gerar os PDFs, mas já não pode ser alterado.</p>
+        <p>Bloqueado. Pode consultar e gerar os PDFs, mas não alterar.</p>
       </section>
     );
   }
@@ -78,7 +78,7 @@ export function QuoteStatusControl({
         {QUOTE_STATUSES.map((option) => (
           <button
             aria-pressed={option === status}
-            className={`bo-quote-status-option is-quote-${option}`}
+            className={`bo-quote-status-option is-${option}`}
             disabled={disabled || pending || (option === "paid" && hasUnsavedChanges)}
             key={option}
             onClick={() => {

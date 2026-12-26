@@ -2,7 +2,6 @@ export function BackofficeSetupNotice() {
   return (
     <main className="bo-setup-page">
       <section className="bo-card bo-setup-card">
-        <p className="bo-eyebrow">CP Peixoto · Backoffice</p>
         <h1>Supabase ainda não está configurado</h1>
         <p>
           A aplicação está preparada, mas precisa das variáveis públicas do

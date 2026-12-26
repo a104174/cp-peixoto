@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { BackofficeIcon } from "@/components/backoffice/backoffice-icon";
 import { ConfirmDialog } from "@/components/backoffice/confirm-dialog";
 import { QuoteStatusBadge } from "@/components/backoffice/quote-status-badge";
-import { formatMoney, formatNumber } from "@/domain/quotes/format";
+import { formatDate, formatMoney, formatNumber, formatShortDate } from "@/domain/quotes/format";
+import { sumNetValue } from "@/domain/quotes/totals";
 import { deleteQuoteAction } from "@/lib/backoffice/actions";
 import type { QuoteListItem } from "@/lib/backoffice/data";
 
@@ -21,12 +22,6 @@ type ListFeedback = {
   type: "success" | "error";
   message: string;
 };
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("pt-PT", {
-    dateStyle: "short",
-  }).format(new Date(`${value}T12:00:00`));
-}
 
 export function QuoteList({
   quotes,
@@ -50,6 +45,11 @@ export function QuoteList({
       feedbackRef.current?.focus();
     }
   }, [feedback, successFeedbackAlreadyVisible]);
+
+  function openRow(event: React.MouseEvent<HTMLTableRowElement>, quoteId: string) {
+    if ((event.target as HTMLElement).closest("a, button")) return;
+    router.push(`/backoffice/orcamentos/${quoteId}`);
+  }
 
   async function confirmDeleteQuote() {
     if (!quoteToDelete || isDeleting) return;
@@ -102,77 +102,77 @@ export function QuoteList({
         <div className="bo-empty-state">
           <h2>{hasQuery ? "Nenhum orçamento encontrado" : "Ainda não existem orçamentos"}</h2>
           <p>{hasQuery ? "Tente outra pesquisa ou outro estado." : "Crie o primeiro orçamento para começar o histórico."}</p>
-          {!hasQuery ? (
-            <Link className="bo-button bo-button-secondary" href="/backoffice/orcamentos/novo">
-              + Novo orçamento
-            </Link>
-          ) : null}
         </div>
       ) : (
-        <div className="bo-table-wrap">
-          <table className="bo-table">
+        <>
+          <p className="bo-list-head">
+            <span>{visibleQuotes.length} {visibleQuotes.length === 1 ? "orçamento" : "orçamentos"}</span>
+            <strong>{formatMoney(sumNetValue(visibleQuotes))}</strong>
+          </p>
+          <table className="bo-table bo-quote-table">
             <thead>
               <tr>
-                <th>N.º orçamento</th>
-                <th>Estado</th>
-                <th>Data</th>
+                <th>N.º</th>
                 <th>Cliente</th>
                 <th>Local da obra</th>
-                <th>Área</th>
-                <th>Valor líquido</th>
-                <th>Atualizado</th>
+                <th>Data</th>
+                <th>Estado</th>
+                <th className="is-number is-optional">Área</th>
+                <th className="is-number">Valor líquido</th>
                 <th><span className="bo-sr-only">Ações</span></th>
               </tr>
             </thead>
             <tbody>
               {visibleQuotes.map((quote) => (
-                <tr key={quote.id}>
-                  <td data-label="N.º orçamento">
+                <tr className="is-clickable" key={quote.id} onClick={(event) => openRow(event, quote.id)}>
+                  <td className="is-main">
+                    <span className="bo-table-mobile-title">{quote.client_name_snapshot ?? "Sem cliente"}</span>
                     <Link className="bo-table-primary-link" href={`/backoffice/orcamentos/${quote.id}`}>
                       {quote.quote_number}
                     </Link>
+                    <small className="bo-table-meta">
+                      {[formatShortDate(quote.quote_date), quote.project_location].filter(Boolean).join(" · ")}
+                    </small>
                   </td>
-                  <td data-label="Estado"><QuoteStatusBadge status={quote.status} /></td>
-                  <td data-label="Data">{formatDate(quote.quote_date)}</td>
-                  <td data-label="Cliente">
+                  <td>
                     {quote.client_id ? (
-                      <Link className="bo-table-primary-link" href={`/backoffice/clientes/${quote.client_id}`}>
+                      <Link className="bo-table-link" href={`/backoffice/clientes/${quote.client_id}`}>
                         {quote.client_name_snapshot ?? "Ver cliente"}
                       </Link>
                     ) : quote.client_name_snapshot ?? "Sem cliente"}
                   </td>
-                  <td data-label="Local da obra">{quote.project_location ?? "—"}</td>
-                  <td data-label="Área">{quote.area ? `${formatNumber(quote.area)} ${quote.area_unit}` : "—"}</td>
-                  <td data-label="Valor líquido"><strong>{formatMoney(quote.net_value)}</strong></td>
-                  <td data-label="Atualizado">{formatDate(quote.updated_at.slice(0, 10))}</td>
-                  <td data-label="Ações">
+                  <td>{quote.project_location ?? "—"}</td>
+                  <td>{formatDate(quote.quote_date)}</td>
+                  <td className="is-status"><QuoteStatusBadge status={quote.status} /></td>
+                  <td className="is-number is-optional">{quote.area ? `${formatNumber(quote.area)} ${quote.area_unit}` : "—"}</td>
+                  <td className="is-number is-value"><strong>{formatMoney(quote.net_value)}</strong></td>
+                  <td className="is-actions">
                     <div className="bo-quote-list-actions">
                       <Link className="bo-link-button" href={`/backoffice/orcamentos/${quote.id}`}>
-                        Abrir <BackofficeIcon name="arrow" size={14} />
+                        Abrir
                       </Link>
                       {quote.status !== "paid" ? (
                         <button
                           aria-label={`Eliminar orçamento ${quote.quote_number}`}
-                          className="bo-icon-button bo-quote-list-delete"
-                          onClick={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
+                          className="bo-icon-button is-danger"
+                          onClick={() => {
                             setFeedback(null);
                             setQuoteToDelete(quote);
                           }}
                           title="Eliminar orçamento"
                           type="button"
                         >
-                          <BackofficeIcon name="trash" size={16} />
+                          <BackofficeIcon name="trash" size={18} />
                         </button>
                       ) : null}
                     </div>
                   </td>
+                  <td aria-hidden="true" className="is-arrow"><BackofficeIcon name="arrow" size={16} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </>
       )}
 
       <ConfirmDialog

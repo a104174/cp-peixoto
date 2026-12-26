@@ -24,10 +24,7 @@ import {
   normalizeMaterialUnit,
   QUOTE_MATERIAL_UNIT_OPTIONS,
 } from "@/domain/quotes/material-units";
-import {
-  calculateQuote,
-  type CalculationWarning,
-} from "@/domain/quotes/calculations";
+import { calculateQuote } from "@/domain/quotes/calculations";
 import {
   quoteDraftHasUnsavedChanges,
   serializeQuoteDraft,
@@ -64,7 +61,10 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { FormFieldError } from "./form-field-error";
 import { BackofficeIcon } from "./backoffice-icon";
 import { QuotePdfButton } from "./quote-pdf-button";
+import { PopoverMenu } from "./popover-menu";
 import { QuoteStatusControl } from "./quote-status-control";
+import { SectionNav } from "./section-nav";
+import { Toast, type Feedback } from "./toast";
 
 type QuoteEditorProps = {
   initialDraft: QuoteDraft;
@@ -183,7 +183,7 @@ export function QuoteEditor({
   const [quickMaterialErrors, setQuickMaterialErrors] = useState<FieldErrors>({});
   const [newClientOpen, setNewClientOpen] = useState(false);
   const [quickClientErrors, setQuickClientErrors] = useState<FieldErrors>({});
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(
+  const [feedback, setFeedback] = useState<Feedback | null>(
     successMessage ? { type: "success", message: successMessage } : null,
   );
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -228,9 +228,11 @@ export function QuoteEditor({
       const link = (event.target as HTMLElement).closest("a[href]") as HTMLAnchorElement | null;
       if (!link || link.target === "_blank" || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const url = new URL(link.href, window.location.href);
-      if (url.origin !== window.location.origin || url.href === window.location.href) return;
+      if (url.origin !== window.location.origin) return;
+      // Same page, such as the section links: nothing would be lost.
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      // Links do not navigate once prevented; menus still need the click to close.
       event.preventDefault();
-      event.stopPropagation();
       setPendingNavigation(`${url.pathname}${url.search}${url.hash}`);
     };
     window.addEventListener("beforeunload", beforeUnload);
@@ -563,8 +565,13 @@ export function QuoteEditor({
     const localErrors = validateQuoteDraft(draft);
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
-      setFeedback({ type: "error", message: "Não foi possível guardar o orçamento. Verifique os campos assinalados e tente novamente." });
-      document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+      setFeedback({ type: "error", message: "Não foi guardado. Verifique os campos assinalados." });
+      // Wait for the invalid fields to be marked before moving to the first one.
+      window.requestAnimationFrame(() => {
+        const field = document.querySelector<HTMLElement>("[aria-invalid='true']");
+        field?.focus({ preventScroll: true });
+        field?.scrollIntoView({ block: "center" });
+      });
       return;
     }
     setFieldErrors({});
@@ -680,19 +687,22 @@ export function QuoteEditor({
   );
 
   return (
-    <div className="bo-page bo-quote-page">
+    <div
+      className="bo-page bo-quote-page"
+      onInput={() => {
+        // The error has been read once the user starts correcting.
+        if (feedback?.type === "error") setFeedback(null);
+      }}
+    >
       <div className="bo-page-heading">
         <div>
-          <nav aria-label="Breadcrumb" className="bo-breadcrumb">
-            <Link href="/backoffice/orcamentos">Orçamentos</Link>
-            <BackofficeIcon name="arrow" size={13} />
-            <span>{draft.quoteNumber ?? "Novo"}</span>
-          </nav>
-          <h1>{draft.id ? `${isLocked ? "Orçamento" : "Editar"} ${draft.quoteNumber}` : "Novo orçamento"}</h1>
-          <p className="bo-muted">{isLocked ? "Consulta do orçamento guardado." : "Preencha os dados da obra e construa o cálculo por secções."}</p>
+          <Link className="bo-back-link" href="/backoffice/orcamentos">
+            <BackofficeIcon name="arrow" size={16} /> Orçamentos
+          </Link>
+          <h1>{draft.quoteNumber ?? "Novo orçamento"}</h1>
         </div>
-        <div className="bo-heading-actions">
-          {draft.id && draft.quoteNumber ? (
+        {draft.id && draft.quoteNumber ? (
+          <div className="bo-heading-actions">
             <QuotePdfButton
               disabled={isDirty || isPending}
               locked={isLocked}
@@ -703,33 +713,20 @@ export function QuoteEditor({
               prefillDescription={draft.description}
               quoteId={draft.id}
             />
-          ) : null}
-          {draft.id && draft.quoteNumber && !isLocked ? (
-            <details className="bo-quote-more-actions">
-              <summary className="bo-button bo-button-secondary">
-                <BackofficeIcon name="menu" size={15} /> Mais ações
-              </summary>
-              <div className="bo-quote-more-actions-popover">
+            {!isLocked ? (
+              <PopoverMenu className="bo-more-menu" icon="more" label="Mais ações">
                 <button
-                  className="bo-quote-more-actions-delete"
+                  className="bo-popover-item is-danger"
                   disabled={isPending || isDeletingQuote}
-                  onClick={(event) => {
-                    event.currentTarget.closest<HTMLDetailsElement>("details")?.removeAttribute("open");
-                    setIsDeleteQuoteDialogOpen(true);
-                  }}
+                  onClick={() => setIsDeleteQuoteDialogOpen(true)}
                   type="button"
                 >
-                  <BackofficeIcon name="archive" size={14} /> Eliminar orçamento
+                  <BackofficeIcon name="trash" size={18} /> Eliminar orçamento
                 </button>
-              </div>
-            </details>
-          ) : null}
-          {!isLocked ? (
-            <button className="bo-button bo-button-primary" disabled={isPending} onClick={save} type="button">
-              <BackofficeIcon name="save" size={16} /> {isPending ? "A guardar…" : "Guardar orçamento"}
-            </button>
-          ) : null}
-        </div>
+              </PopoverMenu>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {draft.id && draft.quoteNumber ? (
@@ -747,15 +744,13 @@ export function QuoteEditor({
       <section aria-labelledby="quote-internal-notes-label" className="bo-quote-internal-notes">
         <div className="bo-quote-internal-notes-header">
           <div className="bo-quote-internal-notes-heading">
-            <span aria-hidden="true" className="bo-quote-internal-notes-icon">
-              <BackofficeIcon name="quotes" size={17} />
-            </span>
             <div className="bo-quote-internal-notes-copy">
               <label htmlFor="quote-internal-notes" id="quote-internal-notes-label">
+                <BackofficeIcon name="note" size={20} />
                 Notas internas
               </label>
               <p id="quote-internal-notes-help">
-                Apenas visível no backoffice. Não aparece nos PDFs.
+                Não aparecem nos PDFs.
               </p>
             </div>
           </div>
@@ -783,31 +778,13 @@ export function QuoteEditor({
         />
       </section>
 
-      <nav aria-label="Secções do orçamento" className="bo-section-nav">
-        <a href="#quote-project">Dados da obra</a>
-        <a href="#quote-materials">Materiais</a>
-        <a href="#quote-labor">Mão de obra</a>
-        <a href="#quote-subcontracts">Subempreitadas</a>
-        <a href="#quote-equipment">Equipamento</a>
-        <a href="#quote-surcharges">Acréscimos</a>
-        <a href="#quote-price">Preço</a>
-      </nav>
-
-      {feedback ? (
-        <p aria-live="polite" className={`bo-form-feedback bo-global-feedback is-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.message}</p>
-      ) : null}
+      <SectionNav />
 
       <div className="bo-quote-layout">
         <fieldset className="bo-quote-main" disabled={isLocked}>
           <section className="bo-card bo-section" aria-labelledby="quote-project-heading" id="quote-project">
             <div className="bo-section-heading">
-              <div>
-                <p className="bo-eyebrow">1 · Dados da obra</p>
-                <h2 id="quote-project-heading">Dados da obra</h2>
-              </div>
-              <span className="bo-readonly-number">
-                {draft.quoteNumber ?? "Será atribuído ao guardar"}
-              </span>
+              <h2 id="quote-project-heading"><BackofficeIcon name="pin" size={20} /> Dados da obra</h2>
             </div>
 
             <div className="bo-form-grid">
@@ -849,7 +826,7 @@ export function QuoteEditor({
                   />
                   {draft.clientId ? (
                     <button className="bo-icon-button" onClick={clearClient} type="button" aria-label="Limpar cliente">
-                      ×
+                      <BackofficeIcon name="close" size={18} />
                     </button>
                   ) : null}
                 </div>
@@ -883,11 +860,11 @@ export function QuoteEditor({
                   </form>
                 ) : null}
               </div>
-              <label>
+              <label className="bo-field-phone-wide">
                 Local da obra
                 <input className="bo-input" onChange={(event) => updateHeader("projectLocation", event.target.value)} value={draft.projectLocation} />
               </label>
-              <label>
+              <label className="bo-field-phone-wide">
                 Data
                 <input {...errorProps("quoteDate")} className="bo-input" onChange={(event) => updateHeader("quoteDate", event.target.value)} type="date" value={draft.quoteDate} />
                 <FormFieldError id="quoteDate-error" message={fieldErrors.quoteDate} />
@@ -932,15 +909,14 @@ export function QuoteEditor({
 
           <section className="bo-card bo-section" aria-labelledby="materials-heading" id="quote-materials">
             <div className="bo-section-heading">
-              <div>
-                <p className="bo-eyebrow">2 · Materiais</p>
-                <h2 id="materials-heading">Materiais</h2>
-              </div>
-              <button className="bo-button bo-button-secondary" onClick={addMaterial} type="button"><BackofficeIcon name="plus" size={15} /> Adicionar material</button>
+              <h2 id="materials-heading"><BackofficeIcon name="materials" size={20} /> Materiais</h2>
+              {draft.materials.length === 0 ? (
+                <button className="bo-button bo-button-secondary" onClick={addMaterial} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+              ) : null}
             </div>
-            <p className="bo-section-help">O preço por kg do catálogo é preenchido como sugestão. Os campos da linha são overrides apenas deste orçamento.</p>
+            {draft.materials.length > 0 ? <p className="bo-section-help">O preço vem do catálogo. O que alterar aqui só afeta este orçamento.</p> : null}
             {draft.materials.length === 0 ? (
-              <div className="bo-inline-empty"><strong>Ainda não adicionou materiais.</strong><span>Use “Adicionar material” para pesquisar no catálogo.</span></div>
+              <div className="bo-inline-empty">Sem materiais.</div>
             ) : (
               <div className="bo-line-list">
                 {draft.materials.map((line, index) => {
@@ -1098,7 +1074,7 @@ export function QuoteEditor({
                           <FormFieldError id={`materials-${index}-consumptionOrQuantity-error`} message={fieldErrors[`materials.${index}.consumptionOrQuantity`]} />
                         </label>
                         <label>
-                          Unidade (opcional)
+                          Unidade
                           <select className="bo-input" onChange={(event) => updateMaterialUnit(line.id, event.target.value)} value={unitSelectValue}>
                             <option value="">Sem unidade</option>
                             {QUOTE_MATERIAL_UNIT_OPTIONS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
@@ -1113,7 +1089,6 @@ export function QuoteEditor({
                               value={line.unit}
                             />
                           ) : null}
-                          <small className="bo-field-note">Identifica a unidade usada no preço; não altera o cálculo.</small>
                         </label>
                         <label>
                           Preço unitário (CHF)
@@ -1123,7 +1098,7 @@ export function QuoteEditor({
                         <label>
                           Área / fator
                           <input {...errorProps(`materials.${index}.areaFactor`)} className={`bo-input${line.areaFactorOverridden ? " is-overridden" : ""}`} inputMode="decimal" onChange={(event) => patchMaterial(line.id, { areaFactor: event.target.value, areaFactorOverridden: true })} value={line.areaFactor} />
-                          <small className="bo-field-note">{line.areaFactorOverridden ? "Valor ajustado apenas para este material." : "Por defeito utiliza a área da obra. Pode ajustar este valor apenas para este material."}</small>
+                          {line.areaFactorOverridden ? <small className="bo-field-note">Ajustado só para este material.</small> : null}
                           <FormFieldError id={`materials-${index}-areaFactor-error`} message={fieldErrors[`materials.${index}.areaFactor`]} />
                         </label>
                         <label className="bo-field-wide">
@@ -1142,21 +1117,22 @@ export function QuoteEditor({
             )}
             {draft.materials.length > 0 ? (
               <div className="bo-section-add-bottom">
-                <button className="bo-button bo-button-secondary" onClick={addMaterial} type="button"><BackofficeIcon name="plus" size={15} /> Adicionar material</button>
+                <button className="bo-button bo-button-secondary" onClick={addMaterial} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
               </div>
             ) : null}
-            <div className="bo-section-total"><span>Total materiais</span><strong>{formatMoney(calculation.materials.total)}</strong></div>
+            {draft.materials.length > 0 ? (
+              <div className="bo-section-total"><span>Total materiais</span><strong>{formatMoney(calculation.materials.total)}</strong></div>
+            ) : null}
           </section>
 
           <section className="bo-card bo-section" aria-labelledby="labor-heading" id="quote-labor">
             <div className="bo-section-heading">
-              <div>
-                <p className="bo-eyebrow">3 · Mão de obra</p>
-                <h2 id="labor-heading">Mão de obra</h2>
-              </div>
-              <button className="bo-button bo-button-secondary" onClick={addLabor} type="button"><BackofficeIcon name="plus" size={15} /> Adicionar linha</button>
+              <h2 id="labor-heading"><BackofficeIcon name="tools" size={20} /> Mão de obra</h2>
+              {draft.labor.length === 0 ? (
+                <button className="bo-button bo-button-secondary" onClick={addLabor} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+              ) : null}
             </div>
-            {draft.labor.length === 0 ? <div className="bo-inline-empty"><strong>Ainda não adicionou mão de obra.</strong><span>Adicione uma linha quando esta obra incluir trabalho interno.</span></div> : null}
+            {draft.labor.length === 0 ? <div className="bo-inline-empty">Sem mão de obra.</div> : null}
             {draft.labor.map((line, index) => {
               const lineResult = calculation.labor.lines[index];
               return (
@@ -1169,8 +1145,8 @@ export function QuoteEditor({
                   <div className="bo-line-grid">
                     <label className="bo-field-wide">Descrição<input {...errorProps(`labor.${index}.label`)} className="bo-input" onChange={(event) => { patchLabor(line.id, { label: event.target.value }); clearFieldError(`labor.${index}.label`); }} value={line.label} /><FormFieldError id={`labor-${index}-label-error`} message={fieldErrors[`labor.${index}.label`]} /></label>
                     <label>Pessoas<input {...errorProps(`labor.${index}.people`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchLabor(line.id, { people: event.target.value }); clearFieldError(`labor.${index}.people`); }} value={line.people} /><FormFieldError id={`labor-${index}-people-error`} message={fieldErrors[`labor.${index}.people`]} /></label>
-                    <label>Horas trabalho / pessoa<input {...errorProps(`labor.${index}.workHoursPerPerson`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchLabor(line.id, { workHoursPerPerson: event.target.value }); clearFieldError(`labor.${index}.workHoursPerPerson`); }} value={line.workHoursPerPerson} /><FormFieldError id={`labor-${index}-workHoursPerPerson-error`} message={fieldErrors[`labor.${index}.workHoursPerPerson`]} /></label>
-                    <label>Horas deslocação / pessoa<input {...errorProps(`labor.${index}.travelHoursPerPerson`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchLabor(line.id, { travelHoursPerPerson: event.target.value }); clearFieldError(`labor.${index}.travelHoursPerPerson`); }} value={line.travelHoursPerPerson} /><FormFieldError id={`labor-${index}-travelHoursPerPerson-error`} message={fieldErrors[`labor.${index}.travelHoursPerPerson`]} /></label>
+                    <label>Trabalho (h/pessoa)<input {...errorProps(`labor.${index}.workHoursPerPerson`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchLabor(line.id, { workHoursPerPerson: event.target.value }); clearFieldError(`labor.${index}.workHoursPerPerson`); }} value={line.workHoursPerPerson} /><FormFieldError id={`labor-${index}-workHoursPerPerson-error`} message={fieldErrors[`labor.${index}.workHoursPerPerson`]} /></label>
+                    <label>Deslocação (h/pessoa)<input {...errorProps(`labor.${index}.travelHoursPerPerson`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchLabor(line.id, { travelHoursPerPerson: event.target.value }); clearFieldError(`labor.${index}.travelHoursPerPerson`); }} value={line.travelHoursPerPerson} /><FormFieldError id={`labor-${index}-travelHoursPerPerson-error`} message={fieldErrors[`labor.${index}.travelHoursPerPerson`]} /></label>
                     <label>Nota<input className="bo-input" onChange={(event) => patchLabor(line.id, { note: event.target.value })} value={line.note} /></label>
                     <div className="bo-readonly-metrics"><span>Horas totais</span><strong>{formatNumber(lineResult?.totalHours)}</strong></div>
                     <div className="bo-readonly-metrics"><span>Custo</span><strong>{formatMoney(lineResult?.costTotal)}</strong></div>
@@ -1180,16 +1156,18 @@ export function QuoteEditor({
             })}
             {draft.labor.length > 0 ? (
               <div className="bo-section-add-bottom">
-                <button className="bo-button bo-button-secondary" onClick={addLabor} type="button"><BackofficeIcon name="plus" size={15} /> Adicionar linha</button>
+                <button className="bo-button bo-button-secondary" onClick={addLabor} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
               </div>
             ) : null}
-            <div className="bo-section-total"><span>Total mão de obra · {formatNumber(calculation.labor.totalHours)} h</span><strong>{formatMoney(calculation.labor.total)}</strong></div>
+            {draft.labor.length > 0 ? (
+              <div className="bo-section-total"><span>Total mão de obra · {formatNumber(calculation.labor.totalHours)} h</span><strong>{formatMoney(calculation.labor.total)}</strong></div>
+            ) : null}
           </section>
 
           <SimpleLinesSection
-            title="4 · Subempreitadas"
+            title="Subempreitadas"
             headingId="subcontracts-heading"
-            empty="Sem subempreitadas neste orçamento."
+            empty="Sem subempreitadas."
             lines={draft.subcontracts}
             lineTotals={calculation.subcontracts.lineTotals}
             total={calculation.subcontracts.total}
@@ -1203,9 +1181,9 @@ export function QuoteEditor({
           />
 
           <SimpleLinesSection
-            title="5 · Viatura / equipamento"
+            title="Viatura / equipamento"
             headingId="equipment-heading"
-            empty="Sem viaturas ou equipamento neste orçamento."
+            empty="Sem viaturas ou equipamento."
             lines={draft.equipment}
             lineTotals={calculation.equipment.lineTotals}
             total={calculation.equipment.total}
@@ -1220,14 +1198,13 @@ export function QuoteEditor({
 
           <section className="bo-card bo-section" aria-labelledby="surcharges-heading" id="quote-surcharges">
             <div className="bo-section-heading">
-              <div>
-                <p className="bo-eyebrow">6 · Acréscimos</p>
-                <h2 id="surcharges-heading">Acréscimos</h2>
-              </div>
-              <button className="bo-button bo-button-secondary" onClick={addSurcharge} type="button"><BackofficeIcon name="plus" size={15} /> Adicionar acréscimo</button>
+              <h2 id="surcharges-heading"><BackofficeIcon name="percent" size={20} /> Acréscimos</h2>
+              {draft.surcharges.length === 0 ? (
+                <button className="bo-button bo-button-secondary" onClick={addSurcharge} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+              ) : null}
             </div>
-            <p className="bo-section-help">As linhas são aplicadas sequencialmente. A base “custos diretos + anteriores” inclui os acréscimos anteriores.</p>
-            {draft.surcharges.length === 0 ? <div className="bo-inline-empty"><strong>Sem acréscimos neste orçamento.</strong><span>Adicione apenas quando forem necessários para esta obra.</span></div> : null}
+            {draft.surcharges.length > 0 ? <p className="bo-section-help">Aplicados pela ordem das linhas.</p> : null}
+            {draft.surcharges.length === 0 ? <div className="bo-inline-empty">Sem acréscimos.</div> : null}
             <div className="bo-surcharge-list">
               {draft.surcharges.map((line, index) => {
                 const result = calculation.surcharges.lines[index];
@@ -1250,22 +1227,21 @@ export function QuoteEditor({
             </div>
             {draft.surcharges.length > 0 ? (
               <div className="bo-section-add-bottom">
-                <button className="bo-button bo-button-secondary" onClick={addSurcharge} type="button"><BackofficeIcon name="plus" size={15} /> Adicionar acréscimo</button>
+                <button className="bo-button bo-button-secondary" onClick={addSurcharge} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
               </div>
             ) : null}
-            <div className="bo-section-total"><span>Total acréscimos</span><strong>{formatMoney(calculation.surcharges.total)}</strong></div>
+            {draft.surcharges.length > 0 ? (
+              <div className="bo-section-total"><span>Total acréscimos</span><strong>{formatMoney(calculation.surcharges.total)}</strong></div>
+            ) : null}
           </section>
 
           <section className="bo-card bo-section bo-price-section" aria-labelledby="price-heading" id="quote-price">
             <div className="bo-section-heading">
-              <div>
-                <p className="bo-eyebrow">7 · Preço / margem</p>
-                <h2 id="price-heading">Preço e margem</h2>
-              </div>
+              <h2 id="price-heading"><BackofficeIcon name="tag" size={20} /> Preço e margem</h2>
             </div>
             <div className="bo-form-grid">
               <label>
-                Preço recomendado (CHF)
+                Preço recomendado
                 <output className="bo-output bo-output-metric">{formatMoney(calculation.recommendedGross)}</output>
               </label>
               <label>
@@ -1275,7 +1251,7 @@ export function QuoteEditor({
                 <FormFieldError id="manualGross-error" message={fieldErrors.manualGross} />
               </label>
               <label>
-                Preço utilizado (CHF)
+                Preço utilizado
                 <output className="bo-output bo-output-metric is-primary">{formatMoney(calculation.grossUsed)}</output>
               </label>
               <label>
@@ -1285,30 +1261,33 @@ export function QuoteEditor({
             </div>
           </section>
 
-          <section className="bo-card bo-section bo-inline-summary" aria-labelledby="summary-heading" id="quote-summary">
-            <div className="bo-section-heading">
-              <div>
-                <p className="bo-eyebrow">8 · Resumo</p>
-                <h2 id="summary-heading">Resumo do orçamento</h2>
-              </div>
-            </div>
-            <SummaryMetrics calculation={calculation} manualGross={draft.manualGross} />
-            {warningItems.length > 0 ? (
-              <div className="bo-warning-list" role="status">
-                {warningItems.map((warning) => <WarningItem key={`${warning.code}-${warning.field ?? ""}`} warning={warning} />)}
-              </div>
-            ) : null}
-            {hasLoss ? <p className="bo-warning bo-warning-error">Este orçamento apresenta prejuízo com os valores atuais.</p> : null}
-            {!hasLoss && belowDesiredMargin ? <p className="bo-warning">A margem real está abaixo da margem pretendida.</p> : null}
-          </section>
         </fieldset>
 
-        <aside className="bo-quote-summary" aria-label="Resumo financeiro">
-          <div className="bo-summary-header">
-            <p className="bo-eyebrow">Resumo financeiro</p>
-            <h2>{draft.quoteNumber ?? "Novo orçamento"}</h2>
+        <aside aria-labelledby="summary-heading" className="bo-card bo-quote-summary" id="quote-summary">
+          <h2 id="summary-heading"><BackofficeIcon name="calculator" size={20} /> Resumo</h2>
+          <div className="bo-summary-result">
+            <span>Valor líquido</span>
+            <strong>{formatMoney(calculation.netValue)}</strong>
+            <dl className={hasLoss ? "is-loss" : decimalLessThan("0", calculation.profit) ? "is-gain" : undefined}>
+              <div><dt>Lucro</dt><dd>{formatMoney(calculation.profit)}</dd></div>
+              <div><dt>Margem real</dt><dd>{formatPercent(calculation.realMargin)}</dd></div>
+            </dl>
           </div>
-          <SummaryMetrics calculation={calculation} compact manualGross={draft.manualGross} />
+          {hasLoss ? <p className="bo-warning bo-warning-error">Este orçamento dá prejuízo com os valores atuais.</p> : null}
+          {!hasLoss && belowDesiredMargin ? <p className="bo-warning">A margem real está abaixo da desejada.</p> : null}
+          {warningItems.length > 0 ? (
+            <div className="bo-warning-list" role="status">
+              {warningItems.map((warning) => (
+                <p
+                  className={`bo-warning bo-warning-${warning.severity}`}
+                  key={`${warning.code}-${warning.field ?? ""}`}
+                >
+                  {warning.message}
+                </p>
+              ))}
+            </div>
+          ) : null}
+          <SummaryMetrics calculation={calculation} manualGross={draft.manualGross} />
           {!isLocked ? (
             <button className="bo-button bo-button-primary bo-summary-save" disabled={isPending} onClick={save} type="button">
               <BackofficeIcon name="save" size={16} /> {isPending ? "A guardar…" : "Guardar orçamento"}
@@ -1317,7 +1296,7 @@ export function QuoteEditor({
         </aside>
       </div>
       {!isLocked ? <div className="bo-mobile-save-bar">
-        <div><span>{draft.quoteNumber ?? "Novo orçamento"}</span><strong>{formatMoney(calculation.netValue)}</strong></div>
+        <div><span>{isDirty ? "Por guardar" : "Valor líquido"}</span><strong>{formatMoney(calculation.netValue)}</strong></div>
         <button className="bo-button bo-button-primary" disabled={isPending} onClick={save} type="button">
           <BackofficeIcon name="save" size={16} /> {isPending ? "A guardar…" : "Guardar"}
         </button>
@@ -1332,6 +1311,7 @@ export function QuoteEditor({
           pending={isPending}
         />
       ) : null}
+      <Toast feedback={feedback} onDismiss={() => setFeedback(null)} />
       <ConfirmDialog
         confirmLabel="Sair sem guardar"
         description="Se sair agora, essas alterações serão perdidas."
@@ -1404,10 +1384,12 @@ function SimpleLinesSection({
   return (
     <section className="bo-card bo-section" aria-labelledby={headingId} id={`quote-${group}`}>
       <div className="bo-section-heading">
-        <div><p className="bo-eyebrow">{title}</p><h2 id={headingId}>{title.slice(4)}</h2></div>
-        <button className="bo-button bo-button-secondary" onClick={add} type="button"><BackofficeIcon name="plus" size={15} /> Adicionar linha</button>
+        <h2 id={headingId}><BackofficeIcon name={group === "equipment" ? "truck" : "subcontract"} size={20} /> {title}</h2>
+        {lines.length === 0 ? (
+          <button className="bo-button bo-button-secondary" onClick={add} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+        ) : null}
       </div>
-      {lines.length === 0 ? <div className="bo-inline-empty"><strong>{empty}</strong><span>Adicione uma linha apenas quando for necessária.</span></div> : null}
+      {lines.length === 0 ? <div className="bo-inline-empty">{empty}</div> : null}
       {lines.map((line, index) => (
         <article className="bo-line-card" key={line.id}>
           <div className="bo-line-card-heading"><strong>Linha {index + 1}</strong><button className="bo-button bo-button-remove" onClick={() => {
@@ -1427,21 +1409,21 @@ function SimpleLinesSection({
       ))}
       {lines.length > 0 ? (
         <div className="bo-section-add-bottom">
-          <button className="bo-button bo-button-secondary" onClick={add} type="button"><BackofficeIcon name="plus" size={15} /> Adicionar linha</button>
+          <button className="bo-button bo-button-secondary" onClick={add} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
         </div>
       ) : null}
-      <div className="bo-section-total"><span>Total</span><strong>{formatMoney(total)}</strong></div>
+      {lines.length > 0 ? (
+        <div className="bo-section-total"><span>Total</span><strong>{formatMoney(total)}</strong></div>
+      ) : null}
     </section>
   );
 }
 
 function SummaryMetrics({
   calculation,
-  compact = false,
   manualGross,
 }: {
   calculation: ReturnType<typeof calculateQuote>;
-  compact?: boolean;
   manualGross: string;
 }) {
   const groups: Array<{ title: string; metrics: Array<[string, string, string?]> }> = [
@@ -1458,11 +1440,6 @@ function SummaryMetrics({
       ["Preço recomendado", formatMoney(calculation.recommendedGross)],
       ["Preço manual", parseLocaleDecimal(manualGross) ? formatMoney(manualGross) : "—"],
       ["Preço utilizado", formatMoney(calculation.grossUsed), "is-emphasis"],
-      ["Valor líquido", formatMoney(calculation.netValue), "is-emphasis"],
-    ] },
-    { title: "Rentabilidade", metrics: [
-      ["Lucro", formatMoney(calculation.profit), "is-emphasis"],
-      ["Margem real", formatPercent(calculation.realMargin), "is-emphasis"],
     ] },
     { title: "Indicadores", metrics: [
       ["Horas", `${formatNumber(calculation.totalHours)} h`],
@@ -1472,7 +1449,7 @@ function SummaryMetrics({
   ];
 
   return (
-    <div className={`bo-summary-groups${compact ? " is-compact" : ""}`}>
+    <div className="bo-summary-groups">
       {groups.map((group) => (
         <section className={`bo-summary-group is-${group.title.toLocaleLowerCase("pt-PT").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll(" ", "-")}`} key={group.title}>
           <h3>{group.title}</h3>
@@ -1517,7 +1494,6 @@ function QuickMaterialDialog({
         onSubmit={onSubmit}
         role="dialog"
       >
-        <p className="bo-eyebrow">Catálogo</p>
         <h2 id="quick-material-title">Adicionar ao catálogo</h2>
         <p id="quick-material-description">Guarde este material para o reutilizar em futuros orçamentos.</p>
         <div className="bo-dialog-form-grid">
@@ -1607,13 +1583,5 @@ function QuickMaterialField({
       {textarea ? <textarea {...inputProps} id={id} rows={3} /> : <input {...inputProps} id={id} inputMode={decimal ? "decimal" : undefined} />}
       <FormFieldError id={errorId} message={error} />
     </label>
-  );
-}
-
-function WarningItem({ warning }: { warning: CalculationWarning }) {
-  return (
-    <p className={`bo-warning bo-warning-${warning.severity}`}>
-      {warning.message}
-    </p>
   );
 }

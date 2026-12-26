@@ -19,10 +19,9 @@ export function BackofficeNavLink({ href, icon, children }: NavLinkProps) {
       : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <Link aria-current={active ? "page" : undefined} className={`bo-nav-link${active ? " is-active" : ""}`} href={href}>
-      <span className="bo-nav-icon"><BackofficeIcon name={icon} /></span>
+    <Link aria-current={active ? "page" : undefined} className="bo-nav-link" href={href}>
+      <BackofficeIcon name={icon} size={20} />
       <span>{children}</span>
-      <span className="bo-nav-indicator" />
     </Link>
   );
 }

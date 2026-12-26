@@ -14,6 +14,9 @@ import type { FieldErrors } from "@/lib/backoffice/validation";
 import { ConfirmDialog } from "./confirm-dialog";
 import { FormFieldError } from "./form-field-error";
 import { BackofficeIcon } from "./backoffice-icon";
+import { FormPanel } from "./form-panel";
+import { SearchField } from "./search-field";
+import { Toast, type Feedback } from "./toast";
 
 type MaterialForm = {
   name: string;
@@ -63,8 +66,10 @@ function optionalMoney(value: FormNumericValue): string {
 
 export function MaterialManager({
   initialMaterials,
+  startCreating = false,
 }: {
   initialMaterials: MaterialSummary[];
+  startCreating?: boolean;
 }) {
   const router = useRouter();
   const [materials, setMaterials] = useState(initialMaterials);
@@ -72,10 +77,18 @@ export function MaterialManager({
   const [showInactive, setShowInactive] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<MaterialForm>(emptyForm);
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [panelOpen, setPanelOpen] = useState(startCreating);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [materialToDisable, setMaterialToDisable] = useState<MaterialSummary | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // The menu can ask for a new record while this page is already open.
+  const [createRequested, setCreateRequested] = useState(startCreating);
+  if (createRequested !== startCreating) {
+    setCreateRequested(startCreating);
+    if (startCreating) startCreate();
+  }
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("pt-PT");
@@ -99,11 +112,18 @@ export function MaterialManager({
     });
   }
 
+  function hidePanel() {
+    setPanelOpen(false);
+    // Forget the request, so that the menu can ask for it again.
+    if (startCreating) router.replace("/backoffice/materiais", { scroll: false });
+  }
+
   function startCreate() {
     setEditingId(null);
     setForm(emptyForm);
     setFeedback(null);
     setFieldErrors({});
+    setPanelOpen(true);
   }
 
   function startEdit(material: MaterialSummary) {
@@ -111,7 +131,7 @@ export function MaterialManager({
     setForm(formFromMaterial(material));
     setFeedback(null);
     setFieldErrors({});
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setPanelOpen(true);
   }
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -155,8 +175,7 @@ export function MaterialManager({
           );
         });
       }
-      setEditingId(null);
-      setForm(emptyForm);
+      hidePanel();
       router.refresh();
     });
   }
@@ -184,116 +203,133 @@ export function MaterialManager({
     });
   }
 
+  const editingMaterial = materials.find((material) => material.id === editingId) ?? null;
+
+  function handleRowClick(event: React.MouseEvent<HTMLTableRowElement>, material: MaterialSummary) {
+    if ((event.target as HTMLElement).closest("button")) return;
+    startEdit(material);
+  }
+
   return (
     <div className="bo-page">
       <div className="bo-page-heading">
-        <div>
-          <p className="bo-eyebrow">Catálogo operacional</p>
-          <h1>Materiais</h1>
-          <p className="bo-muted">Preços WestWood e outras linhas selecionáveis nos orçamentos.</p>
-        </div>
+        <h1>Materiais</h1>
         <button className="bo-button bo-button-primary" onClick={startCreate} type="button">
-          <BackofficeIcon name="plus" size={16} /> Adicionar material
+          <BackofficeIcon name="plus" size={18} /> Novo material
         </button>
       </div>
 
-      <div className="bo-manager-layout bo-manager-layout-materials">
-      <section className="bo-card bo-form-card bo-manager-form">
-        <div className="bo-section-heading">
-          <div>
-            <p className="bo-eyebrow">{editingId ? "Editar" : "Adicionar"}</p>
-            <h2>{editingId ? "Dados do material" : "Novo material"}</h2>
-          </div>
-          {editingId ? (
-            <button className="bo-button bo-button-ghost" onClick={startCreate} type="button">
-              Cancelar
-            </button>
-          ) : null}
-        </div>
-        <form className="bo-manager-form-body" onSubmit={submit} noValidate>
-          <div className="bo-form-grid bo-material-simple-grid">
-            <MaterialField error={fieldErrors.name} label="Nome do material *" name="name" onChange={(value) => updateField("name", value)} required value={form.name} />
-            <MaterialField decimal error={fieldErrors.consumptionPerM2} label="Consumo por m² (kg/m²)" name="consumptionPerM2" onChange={(value) => updateField("consumptionPerM2", value)} value={form.consumptionPerM2} />
-            <MaterialField decimal error={fieldErrors.pricePerKg} label="Preço por kg (CHF/kg)" name="pricePerKg" onChange={(value) => updateField("pricePerKg", value)} value={form.pricePerKg} />
-            <MaterialField decimal error={fieldErrors.pricePerContainer} label="Preço por lata/balde (CHF)" name="pricePerContainer" onChange={(value) => updateField("pricePerContainer", value)} value={form.pricePerContainer} />
-          </div>
-          <div className="bo-form-actions">
-            <button className="bo-button bo-button-primary" disabled={isPending} type="submit">
-              {isPending ? "A guardar…" : editingId ? "Guardar alterações" : "Adicionar material"}
-            </button>
-            {feedback ? <p aria-live="polite" className={`bo-form-feedback is-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.message}</p> : null}
-          </div>
-        </form>
-      </section>
+      <div className="bo-toolbar">
+        <SearchField
+          id="material-search"
+          label="Pesquisar materiais"
+          onChange={setQuery}
+          placeholder="Nome do material"
+          value={query}
+        />
+        <label className="bo-check-label">
+          <input checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} type="checkbox" />
+          Mostrar inativos
+        </label>
+      </div>
 
-      <section className="bo-card bo-manager-list">
-        <div className="bo-toolbar bo-toolbar-inline">
-          <label className="bo-sr-only" htmlFor="material-search">Pesquisar materiais</label>
-          <div className="bo-search-control">
-            <BackofficeIcon className="bo-search-icon" name="search" size={17} />
-            <input className="bo-input bo-search-input" id="material-search" onChange={(event) => setQuery(event.target.value)} placeholder="Pesquisar materiais..." type="search" value={query} />
-            {query ? <button aria-label="Limpar pesquisa" className="bo-search-clear" onClick={() => setQuery("")} type="button">×</button> : null}
-          </div>
-          <label className="bo-check-label">
-            <input checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} type="checkbox" />
-            Mostrar inativos
-          </label>
-          <span className="bo-result-count">{filtered.length} registo(s)</span>
-        </div>
+      <section className="bo-card bo-list-card">
         {filtered.length === 0 ? (
           <div className="bo-empty-state">
             <h2>{query ? "Nenhum material encontrado" : "Ainda não existem materiais"}</h2>
-            <p>{query ? "Tente outro termo de pesquisa." : "Adicione o primeiro material ao catálogo."}</p>
-            {!query ? <button className="bo-button bo-button-secondary" onClick={startCreate} type="button">+ Adicionar material</button> : null}
+            <p>{query ? "Tente outro termo de pesquisa." : "Os materiais do catálogo aparecem aqui."}</p>
           </div>
         ) : (
-          <div className="bo-table-wrap">
+          <>
+            <p className="bo-list-head">{filtered.length} {filtered.length === 1 ? "material" : "materiais"}</p>
             <table className="bo-table bo-material-table">
               <thead>
                 <tr>
                   <th>Material</th>
-                  <th>Consumo / m²</th>
-                  <th>Preço / kg</th>
-                  <th>Preço lata/balde</th>
-                  <th>Estado</th>
+                  <th className="is-number">Consumo por m²</th>
+                  <th className="is-number">Preço por lata/balde</th>
+                  <th className="is-number">Preço por kg</th>
                   <th><span className="bo-sr-only">Ações</span></th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((material) => (
-                  <tr className={!material.is_active ? "is-inactive" : undefined} key={material.id}>
-                    <td data-label="Material"><strong>{material.name}</strong></td>
-                    <td data-label="Consumo / m²">{hasMaterialValue(material.consumption_per_m2) ? `${formatNumber(material.consumption_per_m2)} kg/m²` : "—"}</td>
-                    <td data-label="Preço / kg"><strong>{optionalMoney(material.price_per_kg)}</strong></td>
-                    <td data-label="Preço lata/balde">{optionalMoney(material.price_per_container)}</td>
-                    <td data-label="Estado"><span className={`bo-status ${material.is_active ? "is-active" : "is-inactive"}`}>{material.is_active ? "Ativo" : "Inativo"}</span></td>
-                    <td data-label="Ações">
-                      <div className="bo-inline-actions">
-                        <button className="bo-link-button" onClick={() => startEdit(material)} type="button"><BackofficeIcon name="edit" size={14} /> Editar</button>
-                        <button className="bo-link-button bo-link-danger" disabled={isPending} onClick={() => material.is_active ? setMaterialToDisable(material) : toggle(material)} type="button"><BackofficeIcon name="archive" size={14} /> {material.is_active ? "Desativar" : "Reativar"}</button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((material) => {
+                  const consumption = hasMaterialValue(material.consumption_per_m2)
+                    ? `${formatNumber(material.consumption_per_m2)} kg/m²`
+                    : null;
+                  return (
+                    <tr
+                      className={`is-clickable${material.is_active ? "" : " is-inactive"}`}
+                      key={material.id}
+                      onClick={(event) => handleRowClick(event, material)}
+                    >
+                      <td className="is-main">
+                        <button className="bo-table-primary-link" onClick={() => startEdit(material)} type="button">{material.name}</button>
+                        {!material.is_active ? <span className="bo-tag">Inativo</span> : null}
+                        <small className="bo-table-meta">{consumption ?? "Sem consumo definido"}</small>
+                      </td>
+                      <td className="is-number">{consumption ?? "—"}</td>
+                      <td className="is-number">{optionalMoney(material.price_per_container)}</td>
+                      <td className="is-number is-value">
+                        <strong>{optionalMoney(material.price_per_kg)}</strong>
+                        <small className="bo-table-meta">por kg</small>
+                      </td>
+                      <td className="is-actions">
+                        <button aria-label={`Editar ${material.name}`} className="bo-link-button" onClick={() => startEdit(material)} type="button">Editar</button>
+                      </td>
+                      <td aria-hidden="true" className="is-arrow"><BackofficeIcon name="arrow" size={16} /></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          </div>
+          </>
         )}
       </section>
-      </div>
+
+      <FormPanel
+        error={feedback?.type === "error" ? feedback.message : null}
+        onClose={() => {
+          hidePanel();
+          setFeedback(null);
+        }}
+        onSubmit={submit}
+        open={panelOpen}
+        pending={isPending}
+        secondaryAction={editingMaterial ? {
+          label: editingMaterial.is_active ? "Desativar" : "Reativar",
+          onClick: () => {
+            hidePanel();
+            if (editingMaterial.is_active) setMaterialToDisable(editingMaterial);
+            else toggle(editingMaterial);
+          },
+        } : null}
+        submitLabel={editingId ? "Guardar" : "Criar material"}
+        title={editingId ? "Editar material" : "Novo material"}
+      >
+        <div className="bo-form-grid">
+          <MaterialField autoFocus className="bo-field-wide" error={fieldErrors.name} label="Nome" name="name" onChange={(value) => updateField("name", value)} required value={form.name} />
+          <MaterialField className="bo-field-wide" decimal error={fieldErrors.consumptionPerM2} label="Consumo por m² (kg/m²)" name="consumptionPerM2" onChange={(value) => updateField("consumptionPerM2", value)} value={form.consumptionPerM2} />
+          <MaterialField decimal error={fieldErrors.pricePerKg} label="Preço por kg (CHF)" name="pricePerKg" onChange={(value) => updateField("pricePerKg", value)} value={form.pricePerKg} />
+          <MaterialField decimal error={fieldErrors.pricePerContainer} label="Preço por lata (CHF)" name="pricePerContainer" onChange={(value) => updateField("pricePerContainer", value)} value={form.pricePerContainer} />
+        </div>
+      </FormPanel>
       <ConfirmDialog
         confirmLabel="Desativar material"
         description="O material deixará de aparecer nas pesquisas de novos orçamentos. Os orçamentos existentes não serão alterados."
         onCancel={() => setMaterialToDisable(null)}
         onConfirm={() => materialToDisable && toggle(materialToDisable)}
         open={Boolean(materialToDisable)}
+        pending={isPending}
         title="Desativar este material?"
       />
+      <Toast feedback={panelOpen ? null : feedback} onDismiss={() => setFeedback(null)} />
     </div>
   );
 }
 
 function MaterialField({
+  autoFocus = false,
   className,
   decimal = false,
   error,
@@ -303,6 +339,7 @@ function MaterialField({
   required = false,
   value,
 }: {
+  autoFocus?: boolean;
   className?: string;
   decimal?: boolean;
   error?: string;
@@ -320,6 +357,7 @@ function MaterialField({
         aria-describedby={error ? errorId : undefined}
         aria-invalid={Boolean(error)}
         className="bo-input"
+        data-autofocus={autoFocus || undefined}
         inputMode={decimal ? "decimal" : undefined}
         name={name}
         onChange={(event) => onChange(event.target.value)}
