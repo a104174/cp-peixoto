@@ -49,7 +49,7 @@ export function BackofficeShell({ email, children }: BackofficeShellProps) {
             <BrandMark />
             <strong>CP Peixoto</strong>
           </Link>
-          <PopoverMenu className="bo-main-menu" icon="menu" label="Menu" showLabel>
+          <PopoverMenu className="bo-main-menu" icon="menu" label="Menu">
             <p className="bo-menu-title">Criar</p>
             {createLinks.map(({ href, label }) => (
               <Link className="bo-nav-link" href={href} key={href}>

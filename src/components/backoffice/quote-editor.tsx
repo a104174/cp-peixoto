@@ -60,6 +60,7 @@ import { BackofficeDialog } from "./backoffice-dialog";
 import { ConfirmDialog } from "./confirm-dialog";
 import { FormFieldError } from "./form-field-error";
 import { BackofficeIcon } from "./backoffice-icon";
+import { MoneyHero } from "./money-hero";
 import { QuotePdfButton } from "./quote-pdf-button";
 import { PopoverMenu } from "./popover-menu";
 import { QuoteStatusControl } from "./quote-status-control";
@@ -694,606 +695,613 @@ export function QuoteEditor({
         if (feedback?.type === "error") setFeedback(null);
       }}
     >
-      <div className="bo-page-heading">
-        <div>
-          <Link className="bo-back-link" href="/backoffice/orcamentos">
-            <BackofficeIcon name="arrow" size={16} /> Orçamentos
-          </Link>
-          <h1>{draft.quoteNumber ?? "Novo orçamento"}</h1>
-        </div>
-        {draft.id && draft.quoteNumber ? (
-          <div className="bo-heading-actions">
-            <QuotePdfButton
-              disabled={isDirty || isPending}
-              locked={isLocked}
-              initialWorkDescription={initialClientPdfWorkDescription}
-              onError={(message) =>
-                setFeedback({ type: "error", message })
-              }
-              prefillDescription={draft.description}
-              quoteId={draft.id}
-            />
-            {!isLocked ? (
-              <PopoverMenu className="bo-more-menu" icon="more" label="Mais ações">
-                <button
-                  className="bo-popover-item is-danger"
-                  disabled={isPending || isDeletingQuote}
-                  onClick={() => setIsDeleteQuoteDialogOpen(true)}
-                  type="button"
-                >
-                  <BackofficeIcon name="trash" size={18} /> Eliminar orçamento
-                </button>
-              </PopoverMenu>
-            ) : null}
-          </div>
+      <div className="bo-detail-heading">
+        <Link aria-label="Voltar aos orçamentos" className="bo-back-link bo-circle-button" href="/backoffice/orcamentos">
+          <BackofficeIcon name="arrow" size={20} />
+        </Link>
+        <h1>{draft.quoteNumber ?? "Novo orçamento"}</h1>
+        {draft.id && draft.quoteNumber && !isLocked ? (
+          <PopoverMenu className="bo-more-menu" icon="more" label="Mais ações">
+            <button
+              className="bo-popover-item is-danger"
+              disabled={isPending || isDeletingQuote}
+              onClick={() => setIsDeleteQuoteDialogOpen(true)}
+              type="button"
+            >
+              <BackofficeIcon name="trash" size={20} /> Eliminar orçamento
+            </button>
+          </PopoverMenu>
         ) : null}
       </div>
 
       {draft.id && draft.quoteNumber ? (
-        <QuoteStatusControl
-          disabled={isPending || isDeletingQuote}
-          hasUnsavedChanges={isDirty}
-          onChanged={setStatus}
-          onFeedback={setFeedback}
-          quoteId={draft.id}
-          quoteNumber={draft.quoteNumber}
-          status={status}
-        />
-      ) : null}
-
-      <section aria-labelledby="quote-internal-notes-label" className="bo-quote-internal-notes">
-        <div className="bo-quote-internal-notes-header">
-          <div className="bo-quote-internal-notes-heading">
-            <div className="bo-quote-internal-notes-copy">
-              <label htmlFor="quote-internal-notes" id="quote-internal-notes-label">
-                <BackofficeIcon name="note" size={20} />
-                Notas internas
-              </label>
-              <p id="quote-internal-notes-help">
-                Não aparecem nos PDFs.
-              </p>
+        <>
+          <div className="bo-hero-row">
+            <MoneyHero
+              detail={[draft.clientId ? clientQuery : null, draft.projectLocation.trim()].filter(Boolean).join(" · ")}
+              label="Valor líquido"
+              value={calculation.netValue}
+            />
+            <div className="bo-hero-actions">
+              <QuotePdfButton
+                disabled={isDirty || isPending}
+                locked={isLocked}
+                initialWorkDescription={initialClientPdfWorkDescription}
+                onError={(message) =>
+                  setFeedback({ type: "error", message })
+                }
+                prefillDescription={draft.description}
+                quoteId={draft.id}
+              />
             </div>
           </div>
-          <span
-            aria-atomic="true"
-            aria-live="polite"
-            className={`bo-quote-internal-notes-status is-${internalNotesStatus.tone}`}
-          >
-            {internalNotesStatus.label}
-          </span>
-        </div>
-        <textarea
-          aria-describedby="quote-internal-notes-help"
-          className="bo-input bo-textarea"
-          id="quote-internal-notes"
-          ref={attachInternalNotesTextarea}
-          onChange={(event) => {
-            resizeTextareaToContent(event.currentTarget);
-            updateHeader("internalNotes", event.currentTarget.value);
-          }}
-          disabled={isLocked}
-          placeholder="Ex.: aguardar resposta, obra concluída, pagamento pendente..."
-          rows={3}
-          value={draft.internalNotes}
-        />
-      </section>
+          <QuoteStatusControl
+            disabled={isPending || isDeletingQuote}
+            hasUnsavedChanges={isDirty}
+            onChanged={setStatus}
+            onFeedback={setFeedback}
+            quoteId={draft.id}
+            quoteNumber={draft.quoteNumber}
+            status={status}
+          />
+        </>
+      ) : null}
 
-      <SectionNav />
-
-      <div className="bo-quote-layout">
-        <fieldset className="bo-quote-main" disabled={isLocked}>
-          <section className="bo-card bo-section" aria-labelledby="quote-project-heading" id="quote-project">
-            <div className="bo-section-heading">
-              <h2 id="quote-project-heading"><BackofficeIcon name="pin" size={20} /> Dados da obra</h2>
+      <div className="bo-sheet">
+        <section aria-labelledby="quote-internal-notes-label" className="bo-quote-internal-notes">
+          <div className="bo-quote-internal-notes-header">
+            <div className="bo-quote-internal-notes-heading">
+              <div className="bo-quote-internal-notes-copy">
+                <label htmlFor="quote-internal-notes" id="quote-internal-notes-label">
+                  <span className="bo-badge"><BackofficeIcon name="note" size={20} /></span>
+                  Notas internas
+                </label>
+                <p id="quote-internal-notes-help">
+                  Não aparecem nos PDFs.
+                </p>
+              </div>
             </div>
+            <span
+              aria-atomic="true"
+              aria-live="polite"
+              className={`bo-quote-internal-notes-status is-${internalNotesStatus.tone}`}
+            >
+              {internalNotesStatus.label}
+            </span>
+          </div>
+          <textarea
+            aria-describedby="quote-internal-notes-help"
+            className="bo-input bo-textarea"
+            id="quote-internal-notes"
+            ref={attachInternalNotesTextarea}
+            onChange={(event) => {
+              resizeTextareaToContent(event.currentTarget);
+              updateHeader("internalNotes", event.currentTarget.value);
+            }}
+            disabled={isLocked}
+            placeholder="Ex.: aguardar resposta, obra concluída, pagamento pendente..."
+            rows={3}
+            value={draft.internalNotes}
+          />
+        </section>
 
-            <div className="bo-form-grid">
-              <div className="bo-field bo-field-wide bo-combobox">
-                <label htmlFor="quote-client">Cliente</label>
-                <div className="bo-combobox-input-row">
-                  <input
-                    aria-autocomplete="list"
-                    aria-controls="quote-client-options"
-                    aria-expanded={clientOptionsOpen}
-                    className="bo-input"
-                    id="quote-client"
-                    onBlur={() => window.setTimeout(() => setClientOptionsOpen(false), 120)}
-                    onChange={(event) => {
-                      setClientQuery(event.target.value);
-                      setClientOptionsOpen(true);
-                      setClientActiveIndex(0);
-                      if (!event.target.value) clearClient();
-                    }}
-                    onFocus={() => setClientOptionsOpen(true)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") setClientOptionsOpen(false);
-                      if (event.key === "ArrowDown") {
-                        event.preventDefault();
-                        setClientActiveIndex((index) => Math.min(index + 1, Math.max(filteredClients.length - 1, 0)));
-                      }
-                      if (event.key === "ArrowUp") {
-                        event.preventDefault();
-                        setClientActiveIndex((index) => Math.max(index - 1, 0));
-                      }
-                      if (event.key === "Enter" && clientOptionsOpen && filteredClients[clientActiveIndex]) {
-                        event.preventDefault();
-                        selectClient(filteredClients[clientActiveIndex]);
-                      }
-                    }}
-                    placeholder="Pesquisar nome, email ou telefone"
-                    role="combobox"
-                    value={clientQuery}
-                  />
-                  {draft.clientId ? (
-                    <button className="bo-icon-button" onClick={clearClient} type="button" aria-label="Limpar cliente">
-                      <BackofficeIcon name="close" size={18} />
-                    </button>
+        <SectionNav />
+
+        <div className="bo-quote-layout">
+          <fieldset className="bo-quote-main" disabled={isLocked}>
+            <section className="bo-card bo-section" aria-labelledby="quote-project-heading" id="quote-project">
+              <div className="bo-section-heading">
+                <h2 id="quote-project-heading"><span className="bo-badge"><BackofficeIcon name="pin" size={20} /></span> Dados da obra</h2>
+              </div>
+
+              <div className="bo-form-grid">
+                <div className="bo-field bo-field-wide bo-combobox">
+                  <label htmlFor="quote-client">Cliente</label>
+                  <div className="bo-combobox-input-row">
+                    <input
+                      aria-autocomplete="list"
+                      aria-controls="quote-client-options"
+                      aria-expanded={clientOptionsOpen}
+                      className="bo-input"
+                      id="quote-client"
+                      onBlur={() => window.setTimeout(() => setClientOptionsOpen(false), 120)}
+                      onChange={(event) => {
+                        setClientQuery(event.target.value);
+                        setClientOptionsOpen(true);
+                        setClientActiveIndex(0);
+                        if (!event.target.value) clearClient();
+                      }}
+                      onFocus={() => setClientOptionsOpen(true)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") setClientOptionsOpen(false);
+                        if (event.key === "ArrowDown") {
+                          event.preventDefault();
+                          setClientActiveIndex((index) => Math.min(index + 1, Math.max(filteredClients.length - 1, 0)));
+                        }
+                        if (event.key === "ArrowUp") {
+                          event.preventDefault();
+                          setClientActiveIndex((index) => Math.max(index - 1, 0));
+                        }
+                        if (event.key === "Enter" && clientOptionsOpen && filteredClients[clientActiveIndex]) {
+                          event.preventDefault();
+                          selectClient(filteredClients[clientActiveIndex]);
+                        }
+                      }}
+                      placeholder="Pesquisar nome, email ou telefone"
+                      role="combobox"
+                      value={clientQuery}
+                    />
+                    {draft.clientId ? (
+                      <button className="bo-icon-button" onClick={clearClient} type="button" aria-label="Limpar cliente">
+                        <BackofficeIcon name="close" size={18} />
+                      </button>
+                    ) : null}
+                  </div>
+                  {clientOptionsOpen ? (
+                    <div className="bo-combobox-options" id="quote-client-options" role="listbox">
+                      {filteredClients.length ? filteredClients.map((client, index) => (
+                        <button
+                          className={`bo-combobox-option${index === clientActiveIndex ? " is-active" : ""}`}
+                          key={client.id}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => selectClient(client)}
+                          role="option"
+                          aria-selected={client.id === draft.clientId}
+                          type="button"
+                        >
+                          <strong>{client.name}</strong>
+                          <small>{[client.email, client.phone].filter(Boolean).join(" · ") || "Sem contacto"}</small>
+                        </button>
+                      )) : <p className="bo-combobox-empty">Nenhum cliente encontrado.</p>}
+                    </div>
+                  ) : null}
+                  <button className="bo-inline-create" onClick={() => setNewClientOpen((open) => !open)} type="button">
+                    {newClientOpen ? "Fechar novo cliente" : "+ Novo cliente"}
+                  </button>
+                  {newClientOpen ? (
+                    <form className="bo-quick-form" onSubmit={createQuickClient}>
+                      <label>Nome *<input aria-describedby={quickClientErrors.name ? "quick-client-name-error" : undefined} aria-invalid={Boolean(quickClientErrors.name)} className="bo-input" name="name" required /><FormFieldError id="quick-client-name-error" message={quickClientErrors.name} /></label>
+                      <label>Email<input aria-describedby={quickClientErrors.email ? "quick-client-email-error" : undefined} aria-invalid={Boolean(quickClientErrors.email)} className="bo-input" name="email" type="email" /><FormFieldError id="quick-client-email-error" message={quickClientErrors.email} /></label>
+                      <label>Telefone<input className="bo-input" name="phone" /></label>
+                      <button className="bo-button bo-button-secondary" disabled={isPending} type="submit">Criar e associar</button>
+                    </form>
                   ) : null}
                 </div>
-                {clientOptionsOpen ? (
-                  <div className="bo-combobox-options" id="quote-client-options" role="listbox">
-                    {filteredClients.length ? filteredClients.map((client, index) => (
-                      <button
-                        className={`bo-combobox-option${index === clientActiveIndex ? " is-active" : ""}`}
-                        key={client.id}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => selectClient(client)}
-                        role="option"
-                        aria-selected={client.id === draft.clientId}
-                        type="button"
-                      >
-                        <strong>{client.name}</strong>
-                        <small>{[client.email, client.phone].filter(Boolean).join(" · ") || "Sem contacto"}</small>
-                      </button>
-                    )) : <p className="bo-combobox-empty">Nenhum cliente encontrado.</p>}
-                  </div>
-                ) : null}
-                <button className="bo-inline-create" onClick={() => setNewClientOpen((open) => !open)} type="button">
-                  {newClientOpen ? "Fechar novo cliente" : "+ Novo cliente"}
-                </button>
-                {newClientOpen ? (
-                  <form className="bo-quick-form" onSubmit={createQuickClient}>
-                    <label>Nome *<input aria-describedby={quickClientErrors.name ? "quick-client-name-error" : undefined} aria-invalid={Boolean(quickClientErrors.name)} className="bo-input" name="name" required /><FormFieldError id="quick-client-name-error" message={quickClientErrors.name} /></label>
-                    <label>Email<input aria-describedby={quickClientErrors.email ? "quick-client-email-error" : undefined} aria-invalid={Boolean(quickClientErrors.email)} className="bo-input" name="email" type="email" /><FormFieldError id="quick-client-email-error" message={quickClientErrors.email} /></label>
-                    <label>Telefone<input className="bo-input" name="phone" /></label>
-                    <button className="bo-button bo-button-secondary" disabled={isPending} type="submit">Criar e associar</button>
-                  </form>
+                <label className="bo-field-phone-wide">
+                  Local da obra
+                  <input className="bo-input" onChange={(event) => updateHeader("projectLocation", event.target.value)} value={draft.projectLocation} />
+                </label>
+                <label className="bo-field-phone-wide">
+                  Data
+                  <input {...errorProps("quoteDate")} className="bo-input" onChange={(event) => updateHeader("quoteDate", event.target.value)} type="date" value={draft.quoteDate} />
+                  <FormFieldError id="quoteDate-error" message={fieldErrors.quoteDate} />
+                </label>
+                <label className="bo-field-wide">
+                  Descrição
+                  <textarea {...errorProps("description")} className="bo-input bo-textarea" onChange={(event) => updateHeader("description", event.target.value)} rows={2} value={draft.description} />
+                  <FormFieldError id="description-error" message={fieldErrors.description} />
+                </label>
+                <label>
+                  Área
+                  <input {...errorProps("area")} className="bo-input" inputMode="decimal" onChange={(event) => updateArea(event.target.value)} placeholder="ex. 600" value={draft.area} />
+                  <FormFieldError id="area-error" message={fieldErrors.area} />
+                </label>
+                <label>
+                  Unidade
+                  <input {...errorProps("areaUnit")} className="bo-input" onChange={(event) => updateHeader("areaUnit", event.target.value)} value={draft.areaUnit} />
+                  <FormFieldError id="areaUnit-error" message={fieldErrors.areaUnit} />
+                </label>
+                <label>
+                  Preço/hora (CHF)
+                  <input {...errorProps("hourlyRate")} className="bo-input" inputMode="decimal" onChange={(event) => updateHeader("hourlyRate", event.target.value)} value={draft.hourlyRate} />
+                  <FormFieldError id="hourlyRate-error" message={fieldErrors.hourlyRate} />
+                </label>
+                <label>
+                  Margem desejada (%)
+                  <input {...errorProps("desiredMargin")} className="bo-input" inputMode="decimal" onChange={(event) => updateHeader("desiredMargin", decimalInputToRate(event.target.value))} value={rateToDecimalInput(draft.desiredMargin)} />
+                  <FormFieldError id="desiredMargin-error" message={fieldErrors.desiredMargin} />
+                </label>
+                <label>
+                  Desconto comercial (%)
+                  <input {...errorProps("commercialDiscount")} className="bo-input" inputMode="decimal" onChange={(event) => updateHeader("commercialDiscount", decimalInputToRate(event.target.value))} value={rateToDecimalInput(draft.commercialDiscount)} />
+                  <FormFieldError id="commercialDiscount-error" message={fieldErrors.commercialDiscount} />
+                </label>
+                <label>
+                  Dedução fixa (CHF)
+                  <input {...errorProps("fixedDeduction")} className="bo-input" inputMode="decimal" onChange={(event) => updateHeader("fixedDeduction", event.target.value)} value={draft.fixedDeduction} />
+                  <FormFieldError id="fixedDeduction-error" message={fieldErrors.fixedDeduction} />
+                </label>
+              </div>
+            </section>
+
+            <section className="bo-card bo-section" aria-labelledby="materials-heading" id="quote-materials">
+              <div className="bo-section-heading">
+                <h2 id="materials-heading"><span className="bo-badge"><BackofficeIcon name="materials" size={20} /></span> Materiais</h2>
+                {draft.materials.length === 0 ? (
+                  <button className="bo-button bo-button-secondary" onClick={addMaterial} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
                 ) : null}
               </div>
-              <label className="bo-field-phone-wide">
-                Local da obra
-                <input className="bo-input" onChange={(event) => updateHeader("projectLocation", event.target.value)} value={draft.projectLocation} />
-              </label>
-              <label className="bo-field-phone-wide">
-                Data
-                <input {...errorProps("quoteDate")} className="bo-input" onChange={(event) => updateHeader("quoteDate", event.target.value)} type="date" value={draft.quoteDate} />
-                <FormFieldError id="quoteDate-error" message={fieldErrors.quoteDate} />
-              </label>
-              <label className="bo-field-wide">
-                Descrição
-                <textarea {...errorProps("description")} className="bo-input bo-textarea" onChange={(event) => updateHeader("description", event.target.value)} rows={2} value={draft.description} />
-                <FormFieldError id="description-error" message={fieldErrors.description} />
-              </label>
-              <label>
-                Área
-                <input {...errorProps("area")} className="bo-input" inputMode="decimal" onChange={(event) => updateArea(event.target.value)} placeholder="ex. 600" value={draft.area} />
-                <FormFieldError id="area-error" message={fieldErrors.area} />
-              </label>
-              <label>
-                Unidade
-                <input {...errorProps("areaUnit")} className="bo-input" onChange={(event) => updateHeader("areaUnit", event.target.value)} value={draft.areaUnit} />
-                <FormFieldError id="areaUnit-error" message={fieldErrors.areaUnit} />
-              </label>
-              <label>
-                Preço/hora (CHF)
-                <input {...errorProps("hourlyRate")} className="bo-input" inputMode="decimal" onChange={(event) => updateHeader("hourlyRate", event.target.value)} value={draft.hourlyRate} />
-                <FormFieldError id="hourlyRate-error" message={fieldErrors.hourlyRate} />
-              </label>
-              <label>
-                Margem desejada (%)
-                <input {...errorProps("desiredMargin")} className="bo-input" inputMode="decimal" onChange={(event) => updateHeader("desiredMargin", decimalInputToRate(event.target.value))} value={rateToDecimalInput(draft.desiredMargin)} />
-                <FormFieldError id="desiredMargin-error" message={fieldErrors.desiredMargin} />
-              </label>
-              <label>
-                Desconto comercial (%)
-                <input {...errorProps("commercialDiscount")} className="bo-input" inputMode="decimal" onChange={(event) => updateHeader("commercialDiscount", decimalInputToRate(event.target.value))} value={rateToDecimalInput(draft.commercialDiscount)} />
-                <FormFieldError id="commercialDiscount-error" message={fieldErrors.commercialDiscount} />
-              </label>
-              <label>
-                Dedução fixa (CHF)
-                <input {...errorProps("fixedDeduction")} className="bo-input" inputMode="decimal" onChange={(event) => updateHeader("fixedDeduction", event.target.value)} value={draft.fixedDeduction} />
-                <FormFieldError id="fixedDeduction-error" message={fieldErrors.fixedDeduction} />
-              </label>
-            </div>
-          </section>
-
-          <section className="bo-card bo-section" aria-labelledby="materials-heading" id="quote-materials">
-            <div className="bo-section-heading">
-              <h2 id="materials-heading"><BackofficeIcon name="materials" size={20} /> Materiais</h2>
+              {draft.materials.length > 0 ? <p className="bo-section-help">O preço vem do catálogo. O que alterar aqui só afeta este orçamento.</p> : null}
               {draft.materials.length === 0 ? (
-                <button className="bo-button bo-button-secondary" onClick={addMaterial} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
-              ) : null}
-            </div>
-            {draft.materials.length > 0 ? <p className="bo-section-help">O preço vem do catálogo. O que alterar aqui só afeta este orçamento.</p> : null}
-            {draft.materials.length === 0 ? (
-              <div className="bo-inline-empty">Sem materiais.</div>
-            ) : (
-              <div className="bo-line-list">
-                {draft.materials.map((line, index) => {
-                  const lineResult = calculation.materials.lines[index];
-                  const search = materialSearch[line.id] ?? line.materialNameSnapshot;
-                  const normalizedSearch = normalizedMaterialSearch(search);
-                  const options = materials
-                    .filter((material) => {
-                      if (!material.is_active && material.id !== line.materialId) return false;
-                      if (!normalizedSearch) return true;
-                      return [material.name]
-                        .filter(Boolean)
-                        .some((value) => value?.toLocaleLowerCase("pt-PT").includes(normalizedSearch));
-                    })
-                    .slice(0, 8);
-                  const hasExactCatalogMatch = materials.some((material) =>
-                    material.is_active &&
-                    normalizedMaterialSearch(material.name) === normalizedSearch,
-                  );
-                  const isFreeMaterial = Boolean(line.materialNameSnapshot.trim() && !line.materialId);
-                  const knownUnit = knownMaterialUnit(line.unit);
-                  const isCustomUnit = customUnitRows[line.id] ?? Boolean(line.unit && !knownUnit);
-                  const unitSelectValue = isCustomUnit ? CUSTOM_UNIT_VALUE : knownUnit ?? "";
+                <div className="bo-inline-empty">Sem materiais.</div>
+              ) : (
+                <div className="bo-line-list">
+                  {draft.materials.map((line, index) => {
+                    const lineResult = calculation.materials.lines[index];
+                    const search = materialSearch[line.id] ?? line.materialNameSnapshot;
+                    const normalizedSearch = normalizedMaterialSearch(search);
+                    const options = materials
+                      .filter((material) => {
+                        if (!material.is_active && material.id !== line.materialId) return false;
+                        if (!normalizedSearch) return true;
+                        return [material.name]
+                          .filter(Boolean)
+                          .some((value) => value?.toLocaleLowerCase("pt-PT").includes(normalizedSearch));
+                      })
+                      .slice(0, 8);
+                    const hasExactCatalogMatch = materials.some((material) =>
+                      material.is_active &&
+                      normalizedMaterialSearch(material.name) === normalizedSearch,
+                    );
+                    const isFreeMaterial = Boolean(line.materialNameSnapshot.trim() && !line.materialId);
+                    const knownUnit = knownMaterialUnit(line.unit);
+                    const isCustomUnit = customUnitRows[line.id] ?? Boolean(line.unit && !knownUnit);
+                    const unitSelectValue = isCustomUnit ? CUSTOM_UNIT_VALUE : knownUnit ?? "";
 
-                  return (
-                    <article className="bo-line-card" key={line.id}>
-                      <div className="bo-line-card-heading">
-                        <strong>Linha {index + 1}</strong>
-                        <button className="bo-button bo-button-remove" onClick={() => {
-                          const populated = Boolean(line.materialNameSnapshot || line.consumptionOrQuantity || line.unitPrice);
-                          if (populated) setPendingRemoval({ title: "Remover este material?", description: "Os dados desta linha serão perdidos.", remove: () => removeMaterial(line.id) });
-                          else removeMaterial(line.id);
-                        }} type="button">Remover</button>
-                      </div>
-                      <div className="bo-line-grid bo-material-line-grid">
-                        <div className="bo-field bo-field-wide bo-combobox">
-                          <label htmlFor={`material-${line.id}`}>Material</label>
-                          <input
-                            aria-autocomplete="list"
-                            aria-controls={`material-options-${line.id}`}
-                            aria-expanded={activeMaterialRow === line.id && options.length > 0}
-                            aria-invalid={Boolean(fieldErrors[`materials.${index}.materialNameSnapshot`])}
-                            className="bo-input"
-                            id={`material-${line.id}`}
-                            onBlur={() => window.setTimeout(() => setActiveMaterialRow(null), 120)}
-                            onChange={(event) => {
-                              const value = event.target.value;
-                              setMaterialSearch((current) => ({ ...current, [line.id]: value }));
-                              setActiveMaterialRow(line.id);
-                              setMaterialActiveIndex(0);
-                              if (!value) {
-                                patchMaterial(line.id, {
-                                  materialId: null,
-                                  materialNameSnapshot: "",
-                                  variantSnapshot: "",
-                                  packageSnapshot: "",
-                                  calculationType: "per_m2",
-                                  consumptionOrQuantity: "",
-                                  unit: "",
-                                  unitPrice: "",
-                                  areaFactor: "0",
-                                  areaFactorOverridden: false,
-                                  notes: "",
-                                });
-                                setCustomUnitRows((current) => {
-                                  if (!current[line.id]) return current;
-                                  const next = { ...current };
-                                  delete next[line.id];
-                                  return next;
-                                });
-                              } else {
-                                patchMaterial(line.id, materialNameOverride(value));
-                              }
-                            }}
-                            onFocus={() => {
-                              setActiveMaterialRow(line.id);
-                              setMaterialActiveIndex(0);
-                              setMaterialSearch((current) => ({ ...current, [line.id]: current[line.id] ?? line.materialNameSnapshot }));
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key === "Escape") setActiveMaterialRow(null);
-                              if (event.key === "ArrowDown") {
-                                event.preventDefault();
-                                setMaterialActiveIndex((active) => Math.min(active + 1, Math.max(options.length - 1, 0)));
-                              }
-                              if (event.key === "ArrowUp") {
-                                event.preventDefault();
-                                setMaterialActiveIndex((active) => Math.max(active - 1, 0));
-                              }
-                              if (event.key === "Enter" && activeMaterialRow === line.id && options[materialActiveIndex]) {
-                                event.preventDefault();
-                                selectMaterial(line, options[materialActiveIndex]);
-                              }
-                            }}
-                            placeholder="Pesquisar material…"
-                            role="combobox"
-                            value={search}
-                          />
-                          <FormFieldError id={`materials-${index}-materialNameSnapshot-error`} message={fieldErrors[`materials.${index}.materialNameSnapshot`]} />
-                          {activeMaterialRow === line.id ? (
-                            <div className="bo-combobox-options" id={`material-options-${line.id}`} role="listbox">
-                              {options.length ? options.map((material, optionIndex) => (
-                                <button
-                                  className={`bo-combobox-option${optionIndex === materialActiveIndex ? " is-active" : ""}`}
-                                  key={material.id}
-                                  onMouseDown={(event) => event.preventDefault()}
-                                  onClick={() => selectMaterial(line, material)}
-                                  role="option"
-                                  aria-selected={material.id === line.materialId}
-                                  type="button"
-                                >
-                                  <strong>{material.name}</strong>
-                                  <small>
-                                    {materialHasConsumption(material) ? `${formatNumber(material.consumption_per_m2)} kg/m²` : "Consumo manual"} · {materialHasPrice(material) ? `${formatMoney(materialSuggestedPrice(material))}/kg` : "Preço manual"}{material.price_per_container !== null && material.price_per_container !== undefined && String(material.price_per_container).trim() !== "" ? ` · ${formatMoney(material.price_per_container)}/lata` : ""}
-                                  </small>
-                                </button>
-                              )) : <div className="bo-combobox-empty"><p>Nenhum material encontrado.</p><Link href="/backoffice/materiais">Gerir materiais</Link></div>}
-                            </div>
-                          ) : null}
-                          {isFreeMaterial ? (
-                            <div className="bo-material-free-state">
-                              <div>
-                                <span className="bo-status is-neutral">Material livre</span>
-                                <small>{hasExactCatalogMatch ? "Pode continuar sem o adicionar ao catálogo." : "Material não registado no catálogo."}</small>
-                              </div>
-                              {!hasExactCatalogMatch ? (
-                                <button className="bo-link-button" onClick={() => openQuickMaterial(line)} type="button">
-                                  + Guardar no catálogo
-                                </button>
-                              ) : null}
-                            </div>
-                          ) : null}
+                    return (
+                      <article className="bo-line-card" key={line.id}>
+                        <div className="bo-line-card-heading">
+                          <strong>Linha {index + 1}</strong>
+                          <button className="bo-button bo-button-remove" onClick={() => {
+                            const populated = Boolean(line.materialNameSnapshot || line.consumptionOrQuantity || line.unitPrice);
+                            if (populated) setPendingRemoval({ title: "Remover este material?", description: "Os dados desta linha serão perdidos.", remove: () => removeMaterial(line.id) });
+                            else removeMaterial(line.id);
+                          }} type="button">Remover</button>
                         </div>
-                        <label>
-                          Etapa
-                          <input className="bo-input" onChange={(event) => patchMaterial(line.id, { stage: event.target.value })} value={line.stage} />
-                        </label>
-                        <label>
-                          Tipo
-                          <select className="bo-input" onChange={(event) => {
-                            const calculationType = event.target.value as QuoteMaterialDraft["calculationType"];
-                            patchMaterial(line.id, {
-                              calculationType,
-                              areaFactor: calculationType === "per_m2" ? draft.area || "0" : "1",
-                              areaFactorOverridden: false,
-                            });
-                          }} value={line.calculationType}>
-                            <option value="per_m2">Por m²</option>
-                            <option value="fixed">Fixo / manual</option>
-                          </select>
-                        </label>
-                        <label>
-                          Consumo / quantidade
-                          <input {...errorProps(`materials.${index}.consumptionOrQuantity`)} className="bo-input" inputMode="decimal" onChange={(event) => patchMaterial(line.id, { consumptionOrQuantity: event.target.value })} value={line.consumptionOrQuantity} />
-                          <FormFieldError id={`materials-${index}-consumptionOrQuantity-error`} message={fieldErrors[`materials.${index}.consumptionOrQuantity`]} />
-                        </label>
-                        <label>
-                          Unidade
-                          <select className="bo-input" onChange={(event) => updateMaterialUnit(line.id, event.target.value)} value={unitSelectValue}>
-                            <option value="">Sem unidade</option>
-                            {QUOTE_MATERIAL_UNIT_OPTIONS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
-                            <option value={CUSTOM_UNIT_VALUE}>Outra…</option>
-                          </select>
-                          {isCustomUnit ? (
+                        <div className="bo-line-grid bo-material-line-grid">
+                          <div className="bo-field bo-field-wide bo-combobox">
+                            <label htmlFor={`material-${line.id}`}>Material</label>
                             <input
-                              aria-label="Unidade personalizada"
+                              aria-autocomplete="list"
+                              aria-controls={`material-options-${line.id}`}
+                              aria-expanded={activeMaterialRow === line.id && options.length > 0}
+                              aria-invalid={Boolean(fieldErrors[`materials.${index}.materialNameSnapshot`])}
                               className="bo-input"
-                              onChange={(event) => updateCustomMaterialUnit(line.id, event.target.value)}
-                              placeholder="Ex. placa"
-                              value={line.unit}
+                              id={`material-${line.id}`}
+                              onBlur={() => window.setTimeout(() => setActiveMaterialRow(null), 120)}
+                              onChange={(event) => {
+                                const value = event.target.value;
+                                setMaterialSearch((current) => ({ ...current, [line.id]: value }));
+                                setActiveMaterialRow(line.id);
+                                setMaterialActiveIndex(0);
+                                if (!value) {
+                                  patchMaterial(line.id, {
+                                    materialId: null,
+                                    materialNameSnapshot: "",
+                                    variantSnapshot: "",
+                                    packageSnapshot: "",
+                                    calculationType: "per_m2",
+                                    consumptionOrQuantity: "",
+                                    unit: "",
+                                    unitPrice: "",
+                                    areaFactor: "0",
+                                    areaFactorOverridden: false,
+                                    notes: "",
+                                  });
+                                  setCustomUnitRows((current) => {
+                                    if (!current[line.id]) return current;
+                                    const next = { ...current };
+                                    delete next[line.id];
+                                    return next;
+                                  });
+                                } else {
+                                  patchMaterial(line.id, materialNameOverride(value));
+                                }
+                              }}
+                              onFocus={() => {
+                                setActiveMaterialRow(line.id);
+                                setMaterialActiveIndex(0);
+                                setMaterialSearch((current) => ({ ...current, [line.id]: current[line.id] ?? line.materialNameSnapshot }));
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key === "Escape") setActiveMaterialRow(null);
+                                if (event.key === "ArrowDown") {
+                                  event.preventDefault();
+                                  setMaterialActiveIndex((active) => Math.min(active + 1, Math.max(options.length - 1, 0)));
+                                }
+                                if (event.key === "ArrowUp") {
+                                  event.preventDefault();
+                                  setMaterialActiveIndex((active) => Math.max(active - 1, 0));
+                                }
+                                if (event.key === "Enter" && activeMaterialRow === line.id && options[materialActiveIndex]) {
+                                  event.preventDefault();
+                                  selectMaterial(line, options[materialActiveIndex]);
+                                }
+                              }}
+                              placeholder="Pesquisar material…"
+                              role="combobox"
+                              value={search}
                             />
-                          ) : null}
-                        </label>
-                        <label>
-                          Preço unitário (CHF)
-                          <input {...errorProps(`materials.${index}.unitPrice`)} className="bo-input" inputMode="decimal" onChange={(event) => patchMaterial(line.id, { unitPrice: event.target.value })} value={line.unitPrice} />
-                          <FormFieldError id={`materials-${index}-unitPrice-error`} message={fieldErrors[`materials.${index}.unitPrice`]} />
-                        </label>
-                        <label>
-                          Área / fator
-                          <input {...errorProps(`materials.${index}.areaFactor`)} className={`bo-input${line.areaFactorOverridden ? " is-overridden" : ""}`} inputMode="decimal" onChange={(event) => patchMaterial(line.id, { areaFactor: event.target.value, areaFactorOverridden: true })} value={line.areaFactor} />
-                          {line.areaFactorOverridden ? <small className="bo-field-note">Ajustado só para este material.</small> : null}
-                          <FormFieldError id={`materials-${index}-areaFactor-error`} message={fieldErrors[`materials.${index}.areaFactor`]} />
-                        </label>
-                        <label className="bo-field-wide">
-                          Notas
-                          <textarea className="bo-input bo-textarea" onChange={(event) => patchMaterial(line.id, { notes: event.target.value })} rows={2} value={line.notes} />
-                        </label>
-                        <div className="bo-line-total">
-                          <span>Custo calculado</span>
-                          <strong>{formatMoney(lineResult?.costTotal)}</strong>
+                            <FormFieldError id={`materials-${index}-materialNameSnapshot-error`} message={fieldErrors[`materials.${index}.materialNameSnapshot`]} />
+                            {activeMaterialRow === line.id ? (
+                              <div className="bo-combobox-options" id={`material-options-${line.id}`} role="listbox">
+                                {options.length ? options.map((material, optionIndex) => (
+                                  <button
+                                    className={`bo-combobox-option${optionIndex === materialActiveIndex ? " is-active" : ""}`}
+                                    key={material.id}
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onClick={() => selectMaterial(line, material)}
+                                    role="option"
+                                    aria-selected={material.id === line.materialId}
+                                    type="button"
+                                  >
+                                    <strong>{material.name}</strong>
+                                    <small>
+                                      {materialHasConsumption(material) ? `${formatNumber(material.consumption_per_m2)} kg/m²` : "Consumo manual"} · {materialHasPrice(material) ? `${formatMoney(materialSuggestedPrice(material))}/kg` : "Preço manual"}{material.price_per_container !== null && material.price_per_container !== undefined && String(material.price_per_container).trim() !== "" ? ` · ${formatMoney(material.price_per_container)}/lata` : ""}
+                                    </small>
+                                  </button>
+                                )) : <div className="bo-combobox-empty"><p>Nenhum material encontrado.</p><Link href="/backoffice/materiais">Gerir materiais</Link></div>}
+                              </div>
+                            ) : null}
+                            {isFreeMaterial ? (
+                              <div className="bo-material-free-state">
+                                <div>
+                                  <span className="bo-status is-neutral">Material livre</span>
+                                  <small>{hasExactCatalogMatch ? "Pode continuar sem o adicionar ao catálogo." : "Material não registado no catálogo."}</small>
+                                </div>
+                                {!hasExactCatalogMatch ? (
+                                  <button className="bo-link-button" onClick={() => openQuickMaterial(line)} type="button">
+                                    + Guardar no catálogo
+                                  </button>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </div>
+                          <label>
+                            Etapa
+                            <input className="bo-input" onChange={(event) => patchMaterial(line.id, { stage: event.target.value })} value={line.stage} />
+                          </label>
+                          <label>
+                            Tipo
+                            <select className="bo-input" onChange={(event) => {
+                              const calculationType = event.target.value as QuoteMaterialDraft["calculationType"];
+                              patchMaterial(line.id, {
+                                calculationType,
+                                areaFactor: calculationType === "per_m2" ? draft.area || "0" : "1",
+                                areaFactorOverridden: false,
+                              });
+                            }} value={line.calculationType}>
+                              <option value="per_m2">Por m²</option>
+                              <option value="fixed">Fixo / manual</option>
+                            </select>
+                          </label>
+                          <label>
+                            Consumo / quantidade
+                            <input {...errorProps(`materials.${index}.consumptionOrQuantity`)} className="bo-input" inputMode="decimal" onChange={(event) => patchMaterial(line.id, { consumptionOrQuantity: event.target.value })} value={line.consumptionOrQuantity} />
+                            <FormFieldError id={`materials-${index}-consumptionOrQuantity-error`} message={fieldErrors[`materials.${index}.consumptionOrQuantity`]} />
+                          </label>
+                          <label>
+                            Unidade
+                            <select className="bo-input" onChange={(event) => updateMaterialUnit(line.id, event.target.value)} value={unitSelectValue}>
+                              <option value="">Sem unidade</option>
+                              {QUOTE_MATERIAL_UNIT_OPTIONS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                              <option value={CUSTOM_UNIT_VALUE}>Outra…</option>
+                            </select>
+                            {isCustomUnit ? (
+                              <input
+                                aria-label="Unidade personalizada"
+                                className="bo-input"
+                                onChange={(event) => updateCustomMaterialUnit(line.id, event.target.value)}
+                                placeholder="Ex. placa"
+                                value={line.unit}
+                              />
+                            ) : null}
+                          </label>
+                          <label>
+                            Preço unitário (CHF)
+                            <input {...errorProps(`materials.${index}.unitPrice`)} className="bo-input" inputMode="decimal" onChange={(event) => patchMaterial(line.id, { unitPrice: event.target.value })} value={line.unitPrice} />
+                            <FormFieldError id={`materials-${index}-unitPrice-error`} message={fieldErrors[`materials.${index}.unitPrice`]} />
+                          </label>
+                          <label>
+                            Área / fator
+                            <input {...errorProps(`materials.${index}.areaFactor`)} className={`bo-input${line.areaFactorOverridden ? " is-overridden" : ""}`} inputMode="decimal" onChange={(event) => patchMaterial(line.id, { areaFactor: event.target.value, areaFactorOverridden: true })} value={line.areaFactor} />
+                            {line.areaFactorOverridden ? <small className="bo-field-note">Ajustado só para este material.</small> : null}
+                            <FormFieldError id={`materials-${index}-areaFactor-error`} message={fieldErrors[`materials.${index}.areaFactor`]} />
+                          </label>
+                          <label className="bo-field-wide">
+                            Notas
+                            <textarea className="bo-input bo-textarea" onChange={(event) => patchMaterial(line.id, { notes: event.target.value })} rows={2} value={line.notes} />
+                          </label>
+                          <div className="bo-line-total">
+                            <span>Custo calculado</span>
+                            <strong>{formatMoney(lineResult?.costTotal)}</strong>
+                          </div>
                         </div>
-                      </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+              {draft.materials.length > 0 ? (
+                <div className="bo-section-add-bottom">
+                  <button className="bo-button bo-button-secondary" onClick={addMaterial} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+                </div>
+              ) : null}
+              {draft.materials.length > 0 ? (
+                <div className="bo-section-total"><span>Total materiais</span><strong>{formatMoney(calculation.materials.total)}</strong></div>
+              ) : null}
+            </section>
+
+            <section className="bo-card bo-section" aria-labelledby="labor-heading" id="quote-labor">
+              <div className="bo-section-heading">
+                <h2 id="labor-heading"><span className="bo-badge"><BackofficeIcon name="tools" size={20} /></span> Mão de obra</h2>
+                {draft.labor.length === 0 ? (
+                  <button className="bo-button bo-button-secondary" onClick={addLabor} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+                ) : null}
+              </div>
+              {draft.labor.length === 0 ? <div className="bo-inline-empty">Sem mão de obra.</div> : null}
+              {draft.labor.map((line, index) => {
+                const lineResult = calculation.labor.lines[index];
+                return (
+                  <article className="bo-line-card" key={line.id}>
+                    <div className="bo-line-card-heading"><strong>Linha {index + 1}</strong><button className="bo-button bo-button-remove" onClick={() => {
+                      const populated = Boolean(line.label || line.people || line.workHoursPerPerson || line.travelHoursPerPerson);
+                      if (populated) setPendingRemoval({ title: "Remover esta linha de mão de obra?", description: "Os dados desta linha serão perdidos.", remove: () => removeLabor(line.id) });
+                      else removeLabor(line.id);
+                    }} type="button">Remover</button></div>
+                    <div className="bo-line-grid">
+                      <label className="bo-field-wide">Descrição<input {...errorProps(`labor.${index}.label`)} className="bo-input" onChange={(event) => { patchLabor(line.id, { label: event.target.value }); clearFieldError(`labor.${index}.label`); }} value={line.label} /><FormFieldError id={`labor-${index}-label-error`} message={fieldErrors[`labor.${index}.label`]} /></label>
+                      <label>Pessoas<input {...errorProps(`labor.${index}.people`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchLabor(line.id, { people: event.target.value }); clearFieldError(`labor.${index}.people`); }} value={line.people} /><FormFieldError id={`labor-${index}-people-error`} message={fieldErrors[`labor.${index}.people`]} /></label>
+                      <label>Trabalho (h/pessoa)<input {...errorProps(`labor.${index}.workHoursPerPerson`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchLabor(line.id, { workHoursPerPerson: event.target.value }); clearFieldError(`labor.${index}.workHoursPerPerson`); }} value={line.workHoursPerPerson} /><FormFieldError id={`labor-${index}-workHoursPerPerson-error`} message={fieldErrors[`labor.${index}.workHoursPerPerson`]} /></label>
+                      <label>Deslocação (h/pessoa)<input {...errorProps(`labor.${index}.travelHoursPerPerson`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchLabor(line.id, { travelHoursPerPerson: event.target.value }); clearFieldError(`labor.${index}.travelHoursPerPerson`); }} value={line.travelHoursPerPerson} /><FormFieldError id={`labor-${index}-travelHoursPerPerson-error`} message={fieldErrors[`labor.${index}.travelHoursPerPerson`]} /></label>
+                      <label>Nota<input className="bo-input" onChange={(event) => patchLabor(line.id, { note: event.target.value })} value={line.note} /></label>
+                      <div className="bo-readonly-metrics"><span>Horas totais</span><strong>{formatNumber(lineResult?.totalHours)}</strong></div>
+                      <div className="bo-readonly-metrics"><span>Custo</span><strong>{formatMoney(lineResult?.costTotal)}</strong></div>
+                    </div>
+                  </article>
+                );
+              })}
+              {draft.labor.length > 0 ? (
+                <div className="bo-section-add-bottom">
+                  <button className="bo-button bo-button-secondary" onClick={addLabor} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+                </div>
+              ) : null}
+              {draft.labor.length > 0 ? (
+                <div className="bo-section-total"><span>Total mão de obra · {formatNumber(calculation.labor.totalHours)} h</span><strong>{formatMoney(calculation.labor.total)}</strong></div>
+              ) : null}
+            </section>
+
+            <SimpleLinesSection
+              title="Subempreitadas"
+              headingId="subcontracts-heading"
+              empty="Sem subempreitadas."
+              lines={draft.subcontracts}
+              lineTotals={calculation.subcontracts.lineTotals}
+              total={calculation.subcontracts.total}
+              add={() => addSimpleLine("subcontracts")}
+              remove={(id) => removeSimpleLine("subcontracts", id)}
+              patch={(id, patch) => patchSimpleLine("subcontracts", id, patch)}
+              group="subcontracts"
+              fieldErrors={fieldErrors}
+              clearFieldError={clearFieldError}
+              confirmRemove={(line, remove) => setPendingRemoval({ title: "Remover esta subempreitada?", description: "Os dados desta linha serão perdidos.", remove })}
+            />
+
+            <SimpleLinesSection
+              title="Viatura / equipamento"
+              headingId="equipment-heading"
+              empty="Sem viaturas ou equipamento."
+              lines={draft.equipment}
+              lineTotals={calculation.equipment.lineTotals}
+              total={calculation.equipment.total}
+              add={() => addSimpleLine("equipment")}
+              remove={(id) => removeSimpleLine("equipment", id)}
+              patch={(id, patch) => patchSimpleLine("equipment", id, patch)}
+              group="equipment"
+              fieldErrors={fieldErrors}
+              clearFieldError={clearFieldError}
+              confirmRemove={(line, remove) => setPendingRemoval({ title: "Remover esta viatura ou equipamento?", description: "Os dados desta linha serão perdidos.", remove })}
+            />
+
+            <section className="bo-card bo-section" aria-labelledby="surcharges-heading" id="quote-surcharges">
+              <div className="bo-section-heading">
+                <h2 id="surcharges-heading"><span className="bo-badge"><BackofficeIcon name="percent" size={20} /></span> Acréscimos</h2>
+                {draft.surcharges.length === 0 ? (
+                  <button className="bo-button bo-button-secondary" onClick={addSurcharge} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+                ) : null}
+              </div>
+              {draft.surcharges.length > 0 ? <p className="bo-section-help">Aplicados pela ordem das linhas.</p> : null}
+              {draft.surcharges.length === 0 ? <div className="bo-inline-empty">Sem acréscimos.</div> : null}
+              <div className="bo-surcharge-list">
+                {draft.surcharges.map((line, index) => {
+                  const result = calculation.surcharges.lines[index];
+                  return (
+                    <article className="bo-surcharge-row" key={line.id}>
+                      <label>Nome<input {...errorProps(`surcharges.${index}.name`)} className="bo-input" onChange={(event) => { patchSurcharge(line.id, { name: event.target.value }); clearFieldError(`surcharges.${index}.name`); }} value={line.name} /><FormFieldError id={`surcharges-${index}-name-error`} message={fieldErrors[`surcharges.${index}.name`]} /></label>
+                      <label>Base<select className="bo-input" onChange={(event) => patchSurcharge(line.id, { baseType: event.target.value as QuoteSurchargeDraft["baseType"] })} value={line.baseType}>{Object.entries(surchargeBaseLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                      <label>Taxa (%)<input {...errorProps(`surcharges.${index}.rate`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchSurcharge(line.id, { rate: decimalInputToRate(event.target.value) }); clearFieldError(`surcharges.${index}.rate`); }} value={rateToDecimalInput(line.rate)} /><FormFieldError id={`surcharges-${index}-rate-error`} message={fieldErrors[`surcharges.${index}.rate`]} /></label>
+                      <div className="bo-readonly-metrics"><span>Base calculada</span><strong>{formatMoney(result?.baseAmount)}</strong></div>
+                      <div className="bo-readonly-metrics"><span>Valor do acréscimo</span><strong>{formatMoney(result?.amount)}</strong></div>
+                      <button className="bo-button bo-button-remove bo-surcharge-remove" onClick={() => {
+                        const populated = Boolean(line.name || line.rate);
+                        if (populated) setPendingRemoval({ title: "Remover este acréscimo?", description: "Os dados desta linha serão perdidos.", remove: () => removeSurcharge(line.id) });
+                        else removeSurcharge(line.id);
+                      }} type="button">Remover</button>
+                      {line.baseType === "direct_costs_plus_previous" ? <small className="bo-surcharge-helper">Inclui os acréscimos das linhas anteriores.</small> : null}
                     </article>
                   );
                 })}
               </div>
-            )}
-            {draft.materials.length > 0 ? (
-              <div className="bo-section-add-bottom">
-                <button className="bo-button bo-button-secondary" onClick={addMaterial} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
-              </div>
-            ) : null}
-            {draft.materials.length > 0 ? (
-              <div className="bo-section-total"><span>Total materiais</span><strong>{formatMoney(calculation.materials.total)}</strong></div>
-            ) : null}
-          </section>
-
-          <section className="bo-card bo-section" aria-labelledby="labor-heading" id="quote-labor">
-            <div className="bo-section-heading">
-              <h2 id="labor-heading"><BackofficeIcon name="tools" size={20} /> Mão de obra</h2>
-              {draft.labor.length === 0 ? (
-                <button className="bo-button bo-button-secondary" onClick={addLabor} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+              {draft.surcharges.length > 0 ? (
+                <div className="bo-section-add-bottom">
+                  <button className="bo-button bo-button-secondary" onClick={addSurcharge} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+                </div>
               ) : null}
-            </div>
-            {draft.labor.length === 0 ? <div className="bo-inline-empty">Sem mão de obra.</div> : null}
-            {draft.labor.map((line, index) => {
-              const lineResult = calculation.labor.lines[index];
-              return (
-                <article className="bo-line-card" key={line.id}>
-                  <div className="bo-line-card-heading"><strong>Linha {index + 1}</strong><button className="bo-button bo-button-remove" onClick={() => {
-                    const populated = Boolean(line.label || line.people || line.workHoursPerPerson || line.travelHoursPerPerson);
-                    if (populated) setPendingRemoval({ title: "Remover esta linha de mão de obra?", description: "Os dados desta linha serão perdidos.", remove: () => removeLabor(line.id) });
-                    else removeLabor(line.id);
-                  }} type="button">Remover</button></div>
-                  <div className="bo-line-grid">
-                    <label className="bo-field-wide">Descrição<input {...errorProps(`labor.${index}.label`)} className="bo-input" onChange={(event) => { patchLabor(line.id, { label: event.target.value }); clearFieldError(`labor.${index}.label`); }} value={line.label} /><FormFieldError id={`labor-${index}-label-error`} message={fieldErrors[`labor.${index}.label`]} /></label>
-                    <label>Pessoas<input {...errorProps(`labor.${index}.people`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchLabor(line.id, { people: event.target.value }); clearFieldError(`labor.${index}.people`); }} value={line.people} /><FormFieldError id={`labor-${index}-people-error`} message={fieldErrors[`labor.${index}.people`]} /></label>
-                    <label>Trabalho (h/pessoa)<input {...errorProps(`labor.${index}.workHoursPerPerson`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchLabor(line.id, { workHoursPerPerson: event.target.value }); clearFieldError(`labor.${index}.workHoursPerPerson`); }} value={line.workHoursPerPerson} /><FormFieldError id={`labor-${index}-workHoursPerPerson-error`} message={fieldErrors[`labor.${index}.workHoursPerPerson`]} /></label>
-                    <label>Deslocação (h/pessoa)<input {...errorProps(`labor.${index}.travelHoursPerPerson`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchLabor(line.id, { travelHoursPerPerson: event.target.value }); clearFieldError(`labor.${index}.travelHoursPerPerson`); }} value={line.travelHoursPerPerson} /><FormFieldError id={`labor-${index}-travelHoursPerPerson-error`} message={fieldErrors[`labor.${index}.travelHoursPerPerson`]} /></label>
-                    <label>Nota<input className="bo-input" onChange={(event) => patchLabor(line.id, { note: event.target.value })} value={line.note} /></label>
-                    <div className="bo-readonly-metrics"><span>Horas totais</span><strong>{formatNumber(lineResult?.totalHours)}</strong></div>
-                    <div className="bo-readonly-metrics"><span>Custo</span><strong>{formatMoney(lineResult?.costTotal)}</strong></div>
-                  </div>
-                </article>
-              );
-            })}
-            {draft.labor.length > 0 ? (
-              <div className="bo-section-add-bottom">
-                <button className="bo-button bo-button-secondary" onClick={addLabor} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
-              </div>
-            ) : null}
-            {draft.labor.length > 0 ? (
-              <div className="bo-section-total"><span>Total mão de obra · {formatNumber(calculation.labor.totalHours)} h</span><strong>{formatMoney(calculation.labor.total)}</strong></div>
-            ) : null}
-          </section>
-
-          <SimpleLinesSection
-            title="Subempreitadas"
-            headingId="subcontracts-heading"
-            empty="Sem subempreitadas."
-            lines={draft.subcontracts}
-            lineTotals={calculation.subcontracts.lineTotals}
-            total={calculation.subcontracts.total}
-            add={() => addSimpleLine("subcontracts")}
-            remove={(id) => removeSimpleLine("subcontracts", id)}
-            patch={(id, patch) => patchSimpleLine("subcontracts", id, patch)}
-            group="subcontracts"
-            fieldErrors={fieldErrors}
-            clearFieldError={clearFieldError}
-            confirmRemove={(line, remove) => setPendingRemoval({ title: "Remover esta subempreitada?", description: "Os dados desta linha serão perdidos.", remove })}
-          />
-
-          <SimpleLinesSection
-            title="Viatura / equipamento"
-            headingId="equipment-heading"
-            empty="Sem viaturas ou equipamento."
-            lines={draft.equipment}
-            lineTotals={calculation.equipment.lineTotals}
-            total={calculation.equipment.total}
-            add={() => addSimpleLine("equipment")}
-            remove={(id) => removeSimpleLine("equipment", id)}
-            patch={(id, patch) => patchSimpleLine("equipment", id, patch)}
-            group="equipment"
-            fieldErrors={fieldErrors}
-            clearFieldError={clearFieldError}
-            confirmRemove={(line, remove) => setPendingRemoval({ title: "Remover esta viatura ou equipamento?", description: "Os dados desta linha serão perdidos.", remove })}
-          />
-
-          <section className="bo-card bo-section" aria-labelledby="surcharges-heading" id="quote-surcharges">
-            <div className="bo-section-heading">
-              <h2 id="surcharges-heading"><BackofficeIcon name="percent" size={20} /> Acréscimos</h2>
-              {draft.surcharges.length === 0 ? (
-                <button className="bo-button bo-button-secondary" onClick={addSurcharge} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+              {draft.surcharges.length > 0 ? (
+                <div className="bo-section-total"><span>Total acréscimos</span><strong>{formatMoney(calculation.surcharges.total)}</strong></div>
               ) : null}
+            </section>
+
+            <section className="bo-card bo-section bo-price-section" aria-labelledby="price-heading" id="quote-price">
+              <div className="bo-section-heading">
+                <h2 id="price-heading"><span className="bo-badge"><BackofficeIcon name="tag" size={20} /></span> Preço e margem</h2>
+              </div>
+              <div className="bo-form-grid">
+                <label>
+                  Preço recomendado
+                  <output className="bo-output bo-output-metric">{formatMoney(calculation.recommendedGross)}</output>
+                </label>
+                <label>
+                  Preço manual (CHF)
+                  <input {...errorProps("manualGross")} className={`bo-input${draft.manualGross.trim() ? " is-overridden" : ""}`} inputMode="decimal" onChange={(event) => updateHeader("manualGross", event.target.value)} placeholder="Opcional" value={draft.manualGross} />
+                  {draft.manualGross.trim() ? <small className="bo-field-note bo-manual-active">Preço manual ativo</small> : null}
+                  <FormFieldError id="manualGross-error" message={fieldErrors.manualGross} />
+                </label>
+                <label>
+                  Preço utilizado
+                  <output className="bo-output bo-output-metric is-primary">{formatMoney(calculation.grossUsed)}</output>
+                </label>
+                <label>
+                  Margem real
+                  <output className="bo-output bo-output-metric is-primary">{formatPercent(calculation.realMargin)}</output>
+                </label>
+              </div>
+            </section>
+
+          </fieldset>
+
+          <aside aria-labelledby="summary-heading" className="bo-card bo-quote-summary" id="quote-summary">
+            <h2 id="summary-heading"><span className="bo-badge"><BackofficeIcon name="calculator" size={20} /></span> Resumo</h2>
+            <div className="bo-summary-result">
+              <span>Valor líquido</span>
+              <strong>{formatMoney(calculation.netValue)}</strong>
+              <dl className={hasLoss ? "is-loss" : decimalLessThan("0", calculation.profit) ? "is-gain" : undefined}>
+                <div><dt>Lucro</dt><dd>{formatMoney(calculation.profit)}</dd></div>
+                <div><dt>Margem real</dt><dd>{formatPercent(calculation.realMargin)}</dd></div>
+              </dl>
             </div>
-            {draft.surcharges.length > 0 ? <p className="bo-section-help">Aplicados pela ordem das linhas.</p> : null}
-            {draft.surcharges.length === 0 ? <div className="bo-inline-empty">Sem acréscimos.</div> : null}
-            <div className="bo-surcharge-list">
-              {draft.surcharges.map((line, index) => {
-                const result = calculation.surcharges.lines[index];
-                return (
-                  <article className="bo-surcharge-row" key={line.id}>
-                    <label>Nome<input {...errorProps(`surcharges.${index}.name`)} className="bo-input" onChange={(event) => { patchSurcharge(line.id, { name: event.target.value }); clearFieldError(`surcharges.${index}.name`); }} value={line.name} /><FormFieldError id={`surcharges-${index}-name-error`} message={fieldErrors[`surcharges.${index}.name`]} /></label>
-                    <label>Base<select className="bo-input" onChange={(event) => patchSurcharge(line.id, { baseType: event.target.value as QuoteSurchargeDraft["baseType"] })} value={line.baseType}>{Object.entries(surchargeBaseLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                    <label>Taxa (%)<input {...errorProps(`surcharges.${index}.rate`)} className="bo-input" inputMode="decimal" onChange={(event) => { patchSurcharge(line.id, { rate: decimalInputToRate(event.target.value) }); clearFieldError(`surcharges.${index}.rate`); }} value={rateToDecimalInput(line.rate)} /><FormFieldError id={`surcharges-${index}-rate-error`} message={fieldErrors[`surcharges.${index}.rate`]} /></label>
-                    <div className="bo-readonly-metrics"><span>Base calculada</span><strong>{formatMoney(result?.baseAmount)}</strong></div>
-                    <div className="bo-readonly-metrics"><span>Valor do acréscimo</span><strong>{formatMoney(result?.amount)}</strong></div>
-                    <button className="bo-button bo-button-remove bo-surcharge-remove" onClick={() => {
-                      const populated = Boolean(line.name || line.rate);
-                      if (populated) setPendingRemoval({ title: "Remover este acréscimo?", description: "Os dados desta linha serão perdidos.", remove: () => removeSurcharge(line.id) });
-                      else removeSurcharge(line.id);
-                    }} type="button">Remover</button>
-                    {line.baseType === "direct_costs_plus_previous" ? <small className="bo-surcharge-helper">Inclui os acréscimos das linhas anteriores.</small> : null}
-                  </article>
-                );
-              })}
-            </div>
-            {draft.surcharges.length > 0 ? (
-              <div className="bo-section-add-bottom">
-                <button className="bo-button bo-button-secondary" onClick={addSurcharge} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
+            {hasLoss ? <p className="bo-warning bo-warning-error">Este orçamento dá prejuízo com os valores atuais.</p> : null}
+            {!hasLoss && belowDesiredMargin ? <p className="bo-warning">A margem real está abaixo da desejada.</p> : null}
+            {warningItems.length > 0 ? (
+              <div className="bo-warning-list" role="status">
+                {warningItems.map((warning) => (
+                  <p
+                    className={`bo-warning bo-warning-${warning.severity}`}
+                    key={`${warning.code}-${warning.field ?? ""}`}
+                  >
+                    {warning.message}
+                  </p>
+                ))}
               </div>
             ) : null}
-            {draft.surcharges.length > 0 ? (
-              <div className="bo-section-total"><span>Total acréscimos</span><strong>{formatMoney(calculation.surcharges.total)}</strong></div>
+            <SummaryMetrics calculation={calculation} manualGross={draft.manualGross} />
+            {!isLocked ? (
+              <button className="bo-button bo-button-primary bo-summary-save" disabled={isPending} onClick={save} type="button">
+                <BackofficeIcon name="save" size={16} /> {isPending ? "A guardar…" : "Guardar orçamento"}
+              </button>
             ) : null}
-          </section>
-
-          <section className="bo-card bo-section bo-price-section" aria-labelledby="price-heading" id="quote-price">
-            <div className="bo-section-heading">
-              <h2 id="price-heading"><BackofficeIcon name="tag" size={20} /> Preço e margem</h2>
-            </div>
-            <div className="bo-form-grid">
-              <label>
-                Preço recomendado
-                <output className="bo-output bo-output-metric">{formatMoney(calculation.recommendedGross)}</output>
-              </label>
-              <label>
-                Preço manual (CHF)
-                <input {...errorProps("manualGross")} className={`bo-input${draft.manualGross.trim() ? " is-overridden" : ""}`} inputMode="decimal" onChange={(event) => updateHeader("manualGross", event.target.value)} placeholder="Opcional" value={draft.manualGross} />
-                {draft.manualGross.trim() ? <small className="bo-field-note bo-manual-active">Preço manual ativo</small> : null}
-                <FormFieldError id="manualGross-error" message={fieldErrors.manualGross} />
-              </label>
-              <label>
-                Preço utilizado
-                <output className="bo-output bo-output-metric is-primary">{formatMoney(calculation.grossUsed)}</output>
-              </label>
-              <label>
-                Margem real
-                <output className="bo-output bo-output-metric is-primary">{formatPercent(calculation.realMargin)}</output>
-              </label>
-            </div>
-          </section>
-
-        </fieldset>
-
-        <aside aria-labelledby="summary-heading" className="bo-card bo-quote-summary" id="quote-summary">
-          <h2 id="summary-heading"><BackofficeIcon name="calculator" size={20} /> Resumo</h2>
-          <div className="bo-summary-result">
-            <span>Valor líquido</span>
-            <strong>{formatMoney(calculation.netValue)}</strong>
-            <dl className={hasLoss ? "is-loss" : decimalLessThan("0", calculation.profit) ? "is-gain" : undefined}>
-              <div><dt>Lucro</dt><dd>{formatMoney(calculation.profit)}</dd></div>
-              <div><dt>Margem real</dt><dd>{formatPercent(calculation.realMargin)}</dd></div>
-            </dl>
-          </div>
-          {hasLoss ? <p className="bo-warning bo-warning-error">Este orçamento dá prejuízo com os valores atuais.</p> : null}
-          {!hasLoss && belowDesiredMargin ? <p className="bo-warning">A margem real está abaixo da desejada.</p> : null}
-          {warningItems.length > 0 ? (
-            <div className="bo-warning-list" role="status">
-              {warningItems.map((warning) => (
-                <p
-                  className={`bo-warning bo-warning-${warning.severity}`}
-                  key={`${warning.code}-${warning.field ?? ""}`}
-                >
-                  {warning.message}
-                </p>
-              ))}
-            </div>
-          ) : null}
-          <SummaryMetrics calculation={calculation} manualGross={draft.manualGross} />
-          {!isLocked ? (
-            <button className="bo-button bo-button-primary bo-summary-save" disabled={isPending} onClick={save} type="button">
-              <BackofficeIcon name="save" size={16} /> {isPending ? "A guardar…" : "Guardar orçamento"}
-            </button>
-          ) : null}
-        </aside>
+          </aside>
+        </div>
       </div>
       {!isLocked ? <div className="bo-mobile-save-bar">
         <div><span>{isDirty ? "Por guardar" : "Valor líquido"}</span><strong>{formatMoney(calculation.netValue)}</strong></div>
@@ -1384,7 +1392,7 @@ function SimpleLinesSection({
   return (
     <section className="bo-card bo-section" aria-labelledby={headingId} id={`quote-${group}`}>
       <div className="bo-section-heading">
-        <h2 id={headingId}><BackofficeIcon name={group === "equipment" ? "truck" : "subcontract"} size={20} /> {title}</h2>
+        <h2 id={headingId}><span className="bo-badge"><BackofficeIcon name={group === "equipment" ? "truck" : "subcontract"} size={20} /></span> {title}</h2>
         {lines.length === 0 ? (
           <button className="bo-button bo-button-secondary" onClick={add} type="button"><BackofficeIcon name="plus" size={16} /> Adicionar</button>
         ) : null}

@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans } from "next/font/google";
+import { Inter_Tight } from "next/font/google";
 
 import "./backoffice.css";
 
-const backofficeFont = IBM_Plex_Sans({
+const backofficeFont = Inter_Tight({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
   display: "swap",
   variable: "--bo-font",
 });
@@ -23,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1a1d1b",
+  themeColor: "#eeeeea",
   viewportFit: "cover",
 };
 

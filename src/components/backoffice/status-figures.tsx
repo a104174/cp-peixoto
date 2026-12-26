@@ -9,7 +9,7 @@ import {
 } from "@/domain/quotes/status";
 import { sumNetValue } from "@/domain/quotes/totals";
 
-/** How many quotes, and how much, in each status. Each one keeps its colour. */
+/** How many quotes, and how much, in each status. The ring is its share of all quotes. */
 export function StatusFigures({
   quotes,
   linked = false,
@@ -26,6 +26,19 @@ export function StatusFigures({
         const content = (
           <>
             <span>{QUOTE_STATUS_PLURAL_LABELS[status]}</span>
+            <svg aria-hidden="true" className="bo-ring" viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="18" />
+              {byStatus[status].length > 0 ? (
+                <circle
+                  className="bo-ring-value"
+                  cx="22"
+                  cy="22"
+                  pathLength={100}
+                  r="18"
+                  strokeDasharray={`${(byStatus[status].length / quotes.length) * 100} 100`}
+                />
+              ) : null}
+            </svg>
             <strong>{byStatus[status].length}</strong>
             <small>{formatMoney(sumNetValue(byStatus[status]))}</small>
           </>

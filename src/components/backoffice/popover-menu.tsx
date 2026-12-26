@@ -7,8 +7,6 @@ import { BackofficeIcon, type BackofficeIconName } from "./backoffice-icon";
 type PopoverMenuProps = {
   label: string;
   icon: BackofficeIconName;
-  /** Write the label next to the icon. */
-  showLabel?: boolean;
   className?: string;
   children: React.ReactNode;
 };
@@ -17,7 +15,6 @@ type PopoverMenuProps = {
 export function PopoverMenu({
   label,
   icon,
-  showLabel = false,
   className = "",
   children,
 }: PopoverMenuProps) {
@@ -55,11 +52,10 @@ export function PopoverMenu({
         className="bo-popover-trigger"
         onClick={() => setOpen((current) => !current)}
         ref={triggerRef}
-        title={showLabel ? undefined : label}
+        title={label}
         type="button"
       >
         <BackofficeIcon name={icon} size={20} />
-        {showLabel ? <span>{label}</span> : null}
       </button>
       {open ? (
         <div

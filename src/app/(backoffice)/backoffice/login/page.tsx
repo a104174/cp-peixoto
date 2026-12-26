@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { BackofficeSetupNotice } from "@/components/backoffice/setup-notice";
 import { BrandMark } from "@/components/backoffice/brand-mark";
+import { PageTitle } from "@/components/backoffice/page-title";
 import { LoginForm } from "@/components/backoffice/login-form";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/env";
@@ -52,8 +53,7 @@ export default async function BackofficeLoginPage({
       <section className="bo-login-card">
         <div className="bo-login-brand">
           <BrandMark />
-          <h1>CP Peixoto</h1>
-          <p>Backoffice</p>
+          <PageTitle detail="Backoffice" title="CP Peixoto" />
         </div>
         <LoginForm
           nextPath={nextPath}

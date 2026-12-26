@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BackofficeIcon, type BackofficeIconName } from "@/components/backoffice/backoffice-icon";
+import { ClientEditButton } from "@/components/backoffice/client-edit-button";
+import { MoneyHero } from "@/components/backoffice/money-hero";
 import { QuoteRows } from "@/components/backoffice/quote-rows";
 import { StatusFigures } from "@/components/backoffice/status-figures";
-import { formatDate, formatMoney, formatPercent } from "@/domain/quotes/format";
+import { formatDate, formatPercent } from "@/domain/quotes/format";
 import { sumNetValue } from "@/domain/quotes/totals";
 import { getClientWithQuotes } from "@/lib/backoffice/data";
 
@@ -51,39 +53,36 @@ export default async function ClientDetailPage({
 
   return (
     <div className="bo-page">
-      <div className="bo-page-heading">
-        <div>
-          <Link className="bo-back-link" href="/backoffice/clientes">
-            <BackofficeIcon name="arrow" size={16} /> Clientes
-          </Link>
-          <h1>{client.name}</h1>
-          {!client.is_active ? <span className="bo-tag">Arquivado</span> : null}
-        </div>
-        <div className="bo-heading-actions">
-          <Link className="bo-button bo-button-secondary" href={`/backoffice/clientes?edit=${encodeURIComponent(client.id)}`}>
-            <BackofficeIcon name="edit" size={18} /> Editar
-          </Link>
-          <Link className="bo-button bo-button-primary" href={newQuoteHref}>
-            <BackofficeIcon name="plus" size={18} /> Novo orçamento
-          </Link>
-        </div>
+      <div className="bo-detail-heading">
+        <Link aria-label="Voltar aos clientes" className="bo-back-link bo-circle-button" href="/backoffice/clientes">
+          <BackofficeIcon name="arrow" size={20} />
+        </Link>
+        <h1>{client.name}</h1>
+        <ClientEditButton client={client} />
       </div>
 
-      <div className="bo-client-top">
-        <section aria-labelledby="client-total" className="bo-total-panel">
-          <h2 id="client-total">Valor total dos orçamentos</h2>
-          <strong>{formatMoney(sumNetValue(quotes))}</strong>
-          <p>
-            {quotes.length} {quotes.length === 1 ? "orçamento" : "orçamentos"}
-            {lastQuoteDate ? ` · último a ${formatDate(lastQuoteDate)}` : null}
-          </p>
-        </section>
-        <section aria-label="Contactos" className="bo-card">
+      <div className="bo-hero-row">
+        <MoneyHero
+          detail={[
+            `${quotes.length} ${quotes.length === 1 ? "orçamento" : "orçamentos"}`,
+            lastQuoteDate ? `último a ${formatDate(lastQuoteDate)}` : null,
+            client.is_active ? null : "cliente arquivado",
+          ].filter(Boolean).join(" · ")}
+          label="Valor total dos orçamentos"
+          value={sumNetValue(quotes)}
+        />
+        <Link className="bo-button bo-button-primary" href={newQuoteHref}>
+          <BackofficeIcon name="plus" size={20} /> Novo orçamento
+        </Link>
+      </div>
+
+      <div className="bo-sheet">
+        <section aria-label="Contactos" className="bo-card bo-client-contacts">
           {knownContacts.length > 0 ? (
             <dl className="bo-client-fields">
               {knownContacts.map(({ icon, label, value, href }) => (
                 <div key={label}>
-                  <dt><BackofficeIcon name={icon} size={20} /> {label}</dt>
+                  <dt><span className="bo-badge"><BackofficeIcon name={icon} size={20} /></span> {label}</dt>
                   <dd>{href ? <a href={href}>{value}</a> : value}</dd>
                 </div>
               ))}
@@ -92,32 +91,32 @@ export default async function ClientDetailPage({
             <p className="bo-muted">Sem contactos registados.</p>
           )}
         </section>
-      </div>
 
-      <section aria-labelledby="client-quotes">
-        <h2 className="bo-block-title" id="client-quotes">Orçamentos</h2>
-        <StatusFigures quotes={quotes} />
-        <div className="bo-card bo-list-card">
-          {quotes.length === 0 ? (
-            <div className="bo-empty-state">
-              <h2>Sem orçamentos</h2>
-              <p>Os orçamentos deste cliente aparecem aqui.</p>
-            </div>
-          ) : (
-            <QuoteRows
-              quotes={quotes.map((quote) => ({
-                id: quote.id,
-                title: quote.quote_number,
-                place: quote.project_location,
-                date: quote.quote_date,
-                status: quote.status,
-                netValue: quote.net_value,
-                note: `Margem ${formatPercent(quote.real_margin)}`,
-              }))}
-            />
-          )}
-        </div>
-      </section>
+        <section aria-labelledby="client-quotes">
+          <h2 className="bo-block-title" id="client-quotes">Orçamentos</h2>
+          <StatusFigures quotes={quotes} />
+          <div className="bo-figures-list">
+            {quotes.length === 0 ? (
+              <div className="bo-empty-state">
+                <h2>Sem orçamentos</h2>
+                <p>Os orçamentos deste cliente aparecem aqui.</p>
+              </div>
+            ) : (
+              <QuoteRows
+                quotes={quotes.map((quote) => ({
+                  id: quote.id,
+                  title: quote.quote_number,
+                  place: quote.project_location,
+                  date: quote.quote_date,
+                  status: quote.status,
+                  netValue: quote.net_value,
+                  note: `Margem ${formatPercent(quote.real_margin)}`,
+                }))}
+              />
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

@@ -6,14 +6,13 @@ export const dynamic = "force-dynamic";
 export default async function ClientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ edit?: string; novo?: string }>;
+  searchParams: Promise<{ novo?: string }>;
 }) {
   const [clients, params] = await Promise.all([listClients(true), searchParams]);
 
   return (
     <ClientManager
       initialClients={clients}
-      initialEditId={params.edit}
       startCreating={params.novo === "1"}
     />
   );

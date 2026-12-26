@@ -1,8 +1,8 @@
 import Link from "next/link";
 
-import { formatDate, formatMoney, formatShortDate } from "@/domain/quotes/format";
+import { formatMoney } from "@/domain/quotes/format";
 import type { QuoteStatus } from "@/domain/quotes/status";
-import { BackofficeIcon } from "./backoffice-icon";
+import { DateBadge } from "./date-badge";
 import { QuoteStatusBadge } from "./quote-status-badge";
 
 export type QuoteRowItem = {
@@ -19,28 +19,26 @@ export type QuoteRowItem = {
   note?: string;
 };
 
-/** Read-only list of quotes: two lines on a phone, columns on wider screens. */
+/** Read-only list of quotes, one card each. */
 export function QuoteRows({ quotes }: { quotes: QuoteRowItem[] }) {
   return (
     <ul className="bo-rows">
       {quotes.map((quote) => (
         <li key={quote.id}>
           <Link className="bo-row" href={`/backoffice/orcamentos/${quote.id}`}>
+            <DateBadge date={quote.date} />
             <span className="bo-row-main">
               <strong>{quote.title}</strong>
               <small>
                 {quote.number ? `${quote.number} · ` : null}
-                <span className="bo-row-inline-date">{formatShortDate(quote.date)} · </span>
                 {quote.place?.trim() || "Sem local"}
+                {quote.note ? <span className="bo-row-note"> · {quote.note}</span> : null}
               </small>
             </span>
-            <span className="bo-row-date">{formatDate(quote.date)}</span>
-            <span className="bo-row-status"><QuoteStatusBadge status={quote.status} /></span>
             <span className="bo-row-value">
               <strong>{formatMoney(quote.netValue)}</strong>
-              {quote.note ? <small>{quote.note}</small> : null}
+              <QuoteStatusBadge status={quote.status} />
             </span>
-            <BackofficeIcon className="bo-row-arrow" name="arrow" size={16} />
           </Link>
         </li>
       ))}

@@ -16,6 +16,7 @@ import { FormFieldError } from "./form-field-error";
 import { BackofficeIcon } from "./backoffice-icon";
 import { FormPanel } from "./form-panel";
 import { SearchField } from "./search-field";
+import { PageTitle } from "./page-title";
 import { Toast, type Feedback } from "./toast";
 
 type MaterialForm = {
@@ -213,35 +214,37 @@ export function MaterialManager({
   return (
     <div className="bo-page">
       <div className="bo-page-heading">
-        <h1>Materiais</h1>
+        <PageTitle
+          detail={query.trim() ? `${filtered.length} ${filtered.length === 1 ? "encontrado" : "encontrados"}` : `${filtered.length} ${filtered.length === 1 ? "registado" : "registados"}`}
+          title="Materiais"
+        />
         <button className="bo-button bo-button-primary" onClick={startCreate} type="button">
-          <BackofficeIcon name="plus" size={18} /> Novo material
+          <BackofficeIcon name="plus" size={20} /> <span>Novo<span className="bo-phone-hidden"> material</span></span>
         </button>
       </div>
 
-      <div className="bo-toolbar">
-        <SearchField
-          id="material-search"
-          label="Pesquisar materiais"
-          onChange={setQuery}
-          placeholder="Nome do material"
-          value={query}
-        />
-        <label className="bo-check-label">
-          <input checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} type="checkbox" />
-          Mostrar inativos
-        </label>
-      </div>
+      <div className="bo-sheet">
+        <div className="bo-toolbar">
+          <SearchField
+            id="material-search"
+            label="Pesquisar materiais"
+            onChange={setQuery}
+            placeholder="Nome do material"
+            value={query}
+          />
+          <label className="bo-check-label">
+            <input checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} type="checkbox" />
+            Mostrar inativos
+          </label>
+        </div>
 
-      <section className="bo-card bo-list-card">
-        {filtered.length === 0 ? (
-          <div className="bo-empty-state">
-            <h2>{query ? "Nenhum material encontrado" : "Ainda não existem materiais"}</h2>
-            <p>{query ? "Tente outro termo de pesquisa." : "Os materiais do catálogo aparecem aqui."}</p>
-          </div>
-        ) : (
-          <>
-            <p className="bo-list-head">{filtered.length} {filtered.length === 1 ? "material" : "materiais"}</p>
+        <section aria-label="Lista de materiais">
+          {filtered.length === 0 ? (
+            <div className="bo-empty-state">
+              <h2>{query ? "Nenhum material encontrado" : "Ainda não existem materiais"}</h2>
+              <p>{query ? "Tente outro termo de pesquisa." : "Os materiais do catálogo aparecem aqui."}</p>
+            </div>
+          ) : (
             <table className="bo-table bo-material-table">
               <thead>
                 <tr>
@@ -277,15 +280,14 @@ export function MaterialManager({
                       <td className="is-actions">
                         <button aria-label={`Editar ${material.name}`} className="bo-link-button" onClick={() => startEdit(material)} type="button">Editar</button>
                       </td>
-                      <td aria-hidden="true" className="is-arrow"><BackofficeIcon name="arrow" size={16} /></td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </>
-        )}
-      </section>
+          )}
+        </section>
+      </div>
 
       <FormPanel
         error={feedback?.type === "error" ? feedback.message : null}

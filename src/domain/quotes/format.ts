@@ -29,9 +29,15 @@ export function formatDate(value: string | null | undefined): string {
   return match ? `${match[3]}.${match[2]}.${match[1]}` : "—";
 }
 
-/** dd.mm.yy, for lines where space is short. */
-export function formatShortDate(value: string | null | undefined): string {
-  return formatDate(value).replace(/\d{2}(\d{2})$/, "$1");
+const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** Day and short month of a stored date (yyyy-mm-dd). */
+export function formatDayMonth(
+  value: string | null | undefined,
+): { day: string; month: string } | null {
+  const match = /^\d{4}-(\d{2})-(\d{2})/.exec(value ?? "");
+  const month = match ? MONTHS[Number(match[1]) - 1] : undefined;
+  return match && month ? { day: String(Number(match[2])), month } : null;
 }
 
 export function formatMoney(value: string | number | null | undefined): string {

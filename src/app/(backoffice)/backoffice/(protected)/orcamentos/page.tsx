@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { BackofficeIcon } from "@/components/backoffice/backoffice-icon";
+import { PageTitle } from "@/components/backoffice/page-title";
 import { QuoteSearch } from "@/components/backoffice/quote-search";
 import { QuoteList } from "@/components/backoffice/quote-list";
 import {
@@ -49,49 +50,51 @@ export default async function QuotesPage({
   return (
     <div className="bo-page">
       <div className="bo-page-heading">
-        <h1>Orçamentos</h1>
+        <PageTitle detail={`${quotes.length} registados`} title="Orçamentos" />
         <Link className="bo-button bo-button-primary" href="/backoffice/orcamentos/novo">
-          <BackofficeIcon name="plus" size={18} /> Novo orçamento
+          <BackofficeIcon name="plus" size={20} /> <span>Novo<span className="bo-phone-hidden"> orçamento</span></span>
         </Link>
       </div>
 
-      {params.deleted === "1" ? (
-        <p
-          aria-live="polite"
-          className="bo-form-feedback bo-global-feedback bo-quote-delete-feedback"
-          id="quote-list-deleted-feedback"
-          role="status"
-          tabIndex={-1}
-        >
-          Orçamento eliminado.
-        </p>
-      ) : null}
-
-      <QuoteSearch initialQuery={search} status={status} />
-
-      <nav aria-label="Filtrar por estado" className="bo-status-filter">
-        <Link aria-current={status === null ? "page" : undefined} href={listHref(search, null)}>
-          Todos <span>{matching.length}</span>
-        </Link>
-        {QUOTE_STATUSES.map((option) => (
-          <Link
-            aria-current={status === option ? "page" : undefined}
-            className={`is-${option}`}
-            href={listHref(search, option)}
-            key={option}
+      <div className="bo-sheet">
+        {params.deleted === "1" ? (
+          <p
+            aria-live="polite"
+            className="bo-form-feedback bo-global-feedback bo-quote-delete-feedback"
+            id="quote-list-deleted-feedback"
+            role="status"
+            tabIndex={-1}
           >
-            {QUOTE_STATUS_PLURAL_LABELS[option]} <span>{byStatus[option].length}</span>
-          </Link>
-        ))}
-      </nav>
+            Orçamento eliminado.
+          </p>
+        ) : null}
 
-      <section className="bo-card bo-list-card">
-        <QuoteList
-          hasQuery={Boolean(query || status)}
-          quotes={filtered}
-          successFeedbackAlreadyVisible={params.deleted === "1"}
-        />
-      </section>
+        <QuoteSearch initialQuery={search} status={status} />
+
+        <nav aria-label="Filtrar por estado" className="bo-status-filter">
+          <Link aria-current={status === null ? "page" : undefined} href={listHref(search, null)}>
+            Todos <span>{matching.length}</span>
+          </Link>
+          {QUOTE_STATUSES.map((option) => (
+            <Link
+              aria-current={status === option ? "page" : undefined}
+              className={`is-${option}`}
+              href={listHref(search, option)}
+              key={option}
+            >
+              {QUOTE_STATUS_PLURAL_LABELS[option]} <span>{byStatus[option].length}</span>
+            </Link>
+          ))}
+        </nav>
+
+        <section aria-label="Lista de orçamentos">
+          <QuoteList
+            hasQuery={Boolean(query || status)}
+            quotes={filtered}
+            successFeedbackAlreadyVisible={params.deleted === "1"}
+          />
+        </section>
+      </div>
     </div>
   );
 }

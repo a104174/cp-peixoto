@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { BackofficeIcon } from "@/components/backoffice/backoffice-icon";
 import { ConfirmDialog } from "@/components/backoffice/confirm-dialog";
+import { DateBadge } from "@/components/backoffice/date-badge";
 import { QuoteStatusBadge } from "@/components/backoffice/quote-status-badge";
-import { formatDate, formatMoney, formatNumber, formatShortDate } from "@/domain/quotes/format";
+import { formatDate, formatMoney, formatNumber } from "@/domain/quotes/format";
 import { sumNetValue } from "@/domain/quotes/totals";
 import { deleteQuoteAction } from "@/lib/backoffice/actions";
 import type { QuoteListItem } from "@/lib/backoffice/data";
@@ -131,7 +132,7 @@ export function QuoteList({
                       {quote.quote_number}
                     </Link>
                     <small className="bo-table-meta">
-                      {[formatShortDate(quote.quote_date), quote.project_location].filter(Boolean).join(" · ")}
+                      {quote.project_location?.trim() || "Sem local"}
                     </small>
                   </td>
                   <td>
@@ -167,7 +168,7 @@ export function QuoteList({
                       ) : null}
                     </div>
                   </td>
-                  <td aria-hidden="true" className="is-arrow"><BackofficeIcon name="arrow" size={16} /></td>
+                  <td className="is-badge"><DateBadge date={quote.quote_date} /></td>
                 </tr>
               ))}
             </tbody>
