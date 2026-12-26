@@ -14,6 +14,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/backoffice/pdf/assets", () => ({
   loadQuotePdfLogo: vi.fn(async () => new Uint8Array()),
+  loadClientQuotePdfMonogram: vi.fn(async () => new Uint8Array()),
 }));
 
 import { deleteQuoteAction } from "../src/lib/backoffice/actions";

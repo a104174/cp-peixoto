@@ -8,6 +8,7 @@ type ConfirmDialogProps = {
   description: string;
   confirmLabel: string;
   confirmingLabel?: string;
+  confirmTone?: "danger" | "primary";
   pending?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -19,6 +20,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   confirmingLabel,
+  confirmTone = "danger",
   pending = false,
   onCancel,
   onConfirm,
@@ -47,7 +49,7 @@ export function ConfirmDialog({
             Cancelar
           </button>
           <button
-            className="bo-button bo-button-danger"
+            className={`bo-button bo-button-${confirmTone}`}
             disabled={pending}
             onClick={onConfirm}
             type="button"

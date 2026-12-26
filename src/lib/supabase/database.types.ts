@@ -1,3 +1,5 @@
+import type { QuoteStatus } from "../../domain/quotes/status";
+
 export type Json =
   | string
   | number
@@ -87,6 +89,7 @@ export type QuoteRow = {
   profit: string;
   real_margin: string;
   total_hours: string;
+  status: QuoteStatus;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
@@ -242,6 +245,7 @@ export type QuoteInsert = {
   profit?: string;
   real_margin?: string;
   total_hours?: string;
+  status?: QuoteStatus;
   deleted_at?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -366,6 +370,10 @@ export type Database = {
       save_client_pdf_work_description: {
         Args: { target_quote_id: string; work_description: string };
         Returns: boolean;
+      };
+      set_quote_status: {
+        Args: { target_quote_id: string; new_status: QuoteStatus };
+        Returns: QuoteStatus | null;
       };
       soft_delete_quote: {
         Args: { target_quote_id: string };

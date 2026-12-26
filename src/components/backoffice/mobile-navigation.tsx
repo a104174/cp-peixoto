@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { BackofficeIcon } from "./backoffice-icon";
+
+// Keep in sync with the breakpoint that hides the sidebar in backoffice.css.
+const DESKTOP_QUERY = "(min-width: 901px)";
 
 export function MobileNavigation({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -35,9 +39,17 @@ export function MobileNavigation({ children }: { children: React.ReactNode }) {
       }
     }
 
+    // Rotating a tablet can bring the sidebar back while the menu is open.
+    const desktop = window.matchMedia(DESKTOP_QUERY);
+    const onViewportChange = () => {
+      if (desktop.matches) setOpen(false);
+    };
+
+    desktop.addEventListener("change", onViewportChange);
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
+      desktop.removeEventListener("change", onViewportChange);
       document.removeEventListener("keydown", onKeyDown);
       trigger?.focus();
     };
@@ -46,8 +58,9 @@ export function MobileNavigation({ children }: { children: React.ReactNode }) {
   return (
     <div className="bo-mobile-navigation">
       <button
-        aria-controls="bo-mobile-drawer"
+        aria-controls={open ? "bo-mobile-drawer" : undefined}
         aria-expanded={open}
+        aria-haspopup="dialog"
         aria-label="Abrir menu"
         className="bo-mobile-menu-button"
         onClick={() => setOpen(true)}
@@ -56,36 +69,40 @@ export function MobileNavigation({ children }: { children: React.ReactNode }) {
       >
         <BackofficeIcon name="menu" />
       </button>
-      <div className={`bo-mobile-drawer-layer${open ? " is-open" : ""}`}>
-        <button
-          aria-label="Fechar menu"
-          className="bo-mobile-drawer-backdrop"
-          onClick={() => setOpen(false)}
-          tabIndex={open ? 0 : -1}
-          type="button"
-        />
-        <div
-          aria-label="Menu do backoffice"
-          aria-modal="true"
-          className="bo-mobile-drawer"
-          id="bo-mobile-drawer"
-          onClick={(event) => {
-            if ((event.target as HTMLElement).closest("a")) setOpen(false);
-          }}
-          ref={panelRef}
-          role="dialog"
-        >
+      {/* Rendered in <body>: the sticky header would otherwise clip the panel. */}
+      {open ? createPortal(
+        <div className="bo-mobile-drawer-layer">
           <button
             aria-label="Fechar menu"
-            className="bo-mobile-drawer-close"
+            className="bo-mobile-drawer-backdrop"
             onClick={() => setOpen(false)}
+            tabIndex={-1}
             type="button"
+          />
+          <div
+            aria-label="Menu do backoffice"
+            aria-modal="true"
+            className="bo-mobile-drawer"
+            id="bo-mobile-drawer"
+            onClick={(event) => {
+              if ((event.target as HTMLElement).closest("a")) setOpen(false);
+            }}
+            ref={panelRef}
+            role="dialog"
           >
-            <BackofficeIcon name="close" />
-          </button>
-          {children}
-        </div>
-      </div>
+            <button
+              aria-label="Fechar menu"
+              className="bo-mobile-drawer-close"
+              onClick={() => setOpen(false)}
+              type="button"
+            >
+              <BackofficeIcon name="close" />
+            </button>
+            {children}
+          </div>
+        </div>,
+        document.body,
+      ) : null}
     </div>
   );
 }

@@ -50,6 +50,7 @@ function savedQuoteFixture(internalNotes: string | null): QuoteWithLines {
       net_value: "0",
       profit: "0",
       real_margin: "0",
+      status: "active",
       total_hours: "0",
       deleted_at: null,
       created_at: timestamp,

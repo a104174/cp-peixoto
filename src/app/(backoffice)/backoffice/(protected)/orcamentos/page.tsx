@@ -2,19 +2,36 @@ import Link from "next/link";
 
 import { BackofficeIcon } from "@/components/backoffice/backoffice-icon";
 import { QuoteList } from "@/components/backoffice/quote-list";
+import {
+  groupQuotesByStatus,
+  isQuoteStatus,
+  QUOTE_STATUSES,
+  QUOTE_STATUS_PLURAL_LABELS,
+  type QuoteStatus,
+} from "@/domain/quotes/status";
 import { listQuotes } from "@/lib/backoffice/data";
 
 export const dynamic = "force-dynamic";
 
+function listHref(search: string, status: QuoteStatus | null): string {
+  const params = new URLSearchParams();
+  if (search) params.set("q", search);
+  if (status) params.set("estado", status);
+  const query = params.toString();
+  return `/backoffice/orcamentos${query ? `?${query}` : ""}`;
+}
+
 export default async function QuotesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; deleted?: string }>;
+  searchParams: Promise<{ q?: string; estado?: string; deleted?: string }>;
 }) {
   const quotes = await listQuotes();
   const params = await searchParams;
-  const query = params.q?.trim().toLocaleLowerCase("pt-PT") ?? "";
-  const filtered = query
+  const search = params.q?.trim() ?? "";
+  const query = search.toLocaleLowerCase("pt-PT");
+  const status = isQuoteStatus(params.estado) ? params.estado : null;
+  const matching = query
     ? quotes.filter((quote) =>
         [
           quote.quote_number,
@@ -25,6 +42,8 @@ export default async function QuotesPage({
           .some((value) => value?.toLocaleLowerCase("pt-PT").includes(query)),
       )
     : quotes;
+  const byStatus = groupQuotesByStatus(matching);
+  const filtered = status ? byStatus[status] : matching;
 
   return (
     <div className="bo-page">
@@ -64,14 +83,30 @@ export default async function QuotesPage({
             type="search"
           />
         </div>
+        {status ? <input name="estado" type="hidden" value={status} /> : null}
         <button className="bo-button bo-button-secondary" type="submit">Pesquisar</button>
-        {query ? <Link className="bo-button bo-button-ghost" href="/backoffice/orcamentos">Limpar</Link> : null}
+        {query ? <Link className="bo-button bo-button-ghost" href={listHref("", status)}>Limpar</Link> : null}
         <span className="bo-result-count">{filtered.length} {filtered.length === 1 ? "orçamento" : "orçamentos"}</span>
       </form>
 
+      <nav aria-label="Filtrar por estado" className="bo-status-filter">
+        <Link aria-current={status === null ? "page" : undefined} href={listHref(search, null)}>
+          Todos <span>{matching.length}</span>
+        </Link>
+        {QUOTE_STATUSES.map((option) => (
+          <Link
+            aria-current={status === option ? "page" : undefined}
+            href={listHref(search, option)}
+            key={option}
+          >
+            {QUOTE_STATUS_PLURAL_LABELS[option]} <span>{byStatus[option].length}</span>
+          </Link>
+        ))}
+      </nav>
+
       <section className="bo-card bo-list-card">
         <QuoteList
-          hasQuery={Boolean(query)}
+          hasQuery={Boolean(query || status)}
           quotes={filtered}
           successFeedbackAlreadyVisible={params.deleted === "1"}
         />

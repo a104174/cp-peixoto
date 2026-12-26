@@ -8,6 +8,7 @@ export type FieldErrors = Record<string, string>;
 export type ValidationValue = string | number | null | undefined;
 
 export type ActionErrorCode =
+  | "QUOTE_LOCKED"
   | "VALIDATION_ERROR"
   | "AUTH_REQUIRED"
   | "SAVE_FAILED"

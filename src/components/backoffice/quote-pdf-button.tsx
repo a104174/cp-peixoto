@@ -7,6 +7,8 @@ import { BackofficeIcon } from "./backoffice-icon";
 
 type QuotePdfButtonProps = {
   disabled?: boolean;
+  /** Paid quote: a description already sent to the client is read-only. */
+  locked?: boolean;
   quoteId: string;
   initialWorkDescription: string | null;
   prefillDescription: string;
@@ -51,6 +53,7 @@ function saveBlob(blob: Blob, filename: string): void {
 
 export function QuotePdfButton({
   disabled = false,
+  locked = false,
   quoteId,
   initialWorkDescription,
   prefillDescription,
@@ -61,6 +64,7 @@ export function QuotePdfButton({
   const [lastWorkDescription, setLastWorkDescription] = useState(initialWorkDescription);
   const [workDescription, setWorkDescription] = useState("");
   const [clientPdfError, setClientPdfError] = useState<string | null>(null);
+  const descriptionLocked = locked && lastWorkDescription !== null;
   const inFlightRef = useRef(false);
 
   function openClientModal() {
@@ -164,7 +168,9 @@ export function QuotePdfButton({
           <p className="bo-eyebrow">Documento para o cliente</p>
           <h2 id="client-pdf-title">PDF para cliente</h2>
           <p id="client-pdf-description-help">
-            Edite a descrição que aparecerá na Arbeitsbeschreibung. Cada linha será apresentada como um tópico.
+            {descriptionLocked
+              ? "Orçamento pago: o PDF usa a descrição já guardada, que não pode ser alterada."
+              : "Edite a descrição que aparecerá na Arbeitsbeschreibung. Cada linha será apresentada como um tópico."}
           </p>
           <label className="bo-field bo-field-full" htmlFor="client-pdf-work-description">
             Descrição dos trabalhos
@@ -177,6 +183,7 @@ export function QuotePdfButton({
               placeholder={
                 "Vorbereitung des Untergrundes.\nDiamantschleifen der Betonflächen.\nGründliches Absaugen und Reinigen der Flächen."
               }
+              readOnly={descriptionLocked}
               rows={9}
               value={workDescription}
             />

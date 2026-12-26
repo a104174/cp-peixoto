@@ -49,6 +49,7 @@ export type QuoteListItem = Pick<
   | "area"
   | "area_unit"
   | "net_value"
+  | "status"
   | "updated_at"
 >;
 
@@ -60,6 +61,7 @@ export type ClientQuoteHistoryItem = Pick<
   | "quote_date"
   | "net_value"
   | "real_margin"
+  | "status"
   | "updated_at"
 >;
 
@@ -75,7 +77,7 @@ export type DashboardStats = {
 };
 
 const quoteColumns =
-  "id,quote_number,client_id,client_name_snapshot,client_email_snapshot,client_phone_snapshot,client_address_snapshot,project_location,quote_date,description,internal_notes,area,area_unit,hourly_rate,desired_margin,commercial_discount,fixed_deduction,client_pdf_work_description,materials_total,labor_total,subcontracts_total,equipment_total,direct_costs_total,surcharges_total,total_cost,recommended_gross,manual_gross,gross_used,net_value,profit,real_margin,total_hours,deleted_at,created_at,updated_at";
+  "id,quote_number,client_id,client_name_snapshot,client_email_snapshot,client_phone_snapshot,client_address_snapshot,project_location,quote_date,description,internal_notes,area,area_unit,hourly_rate,desired_margin,commercial_discount,fixed_deduction,client_pdf_work_description,materials_total,labor_total,subcontracts_total,equipment_total,direct_costs_total,surcharges_total,total_cost,recommended_gross,manual_gross,gross_used,net_value,profit,real_margin,total_hours,status,deleted_at,created_at,updated_at";
 const quoteMaterialColumns =
   "id,quote_id,material_id,position,stage,material_name_snapshot,variant_snapshot,package_snapshot,calculation_type,consumption_or_quantity,unit,unit_price,area_factor,cost_total,notes,created_at,updated_at";
 const quoteLaborColumns =
@@ -165,7 +167,7 @@ export async function listQuotes(): Promise<QuoteListItem[]> {
     const { data, error } = await authenticated.client
       .from("quotes")
       .select(
-        "id,quote_number,client_id,client_name_snapshot,project_location,quote_date,area,area_unit,net_value,updated_at",
+        "id,quote_number,client_id,client_name_snapshot,project_location,quote_date,area,area_unit,net_value,status,updated_at",
       )
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
@@ -195,7 +197,7 @@ export async function getClientWithQuotes(id: string): Promise<ClientWithQuotes 
         .maybeSingle(),
       authenticated.client
         .from("quotes")
-        .select("id,quote_number,project_location,quote_date,net_value,real_margin,updated_at")
+        .select("id,quote_number,project_location,quote_date,net_value,real_margin,status,updated_at")
         .eq("client_id", id)
         .is("deleted_at", null)
         .order("quote_date", { ascending: false })
@@ -274,6 +276,8 @@ export type ClientQuotePdfSource = {
     | "description"
     | "project_location"
     | "net_value"
+    | "commercial_discount"
+    | "status"
     | "client_pdf_work_description"
   >;
 };
@@ -368,7 +372,7 @@ export async function getClientQuotePdfSource(
     const { data, error } = await authenticated.client
       .from("quotes")
       .select(
-        "quote_number,quote_date,client_name_snapshot,description,project_location,net_value,client_pdf_work_description",
+        "quote_number,quote_date,client_name_snapshot,description,project_location,net_value,commercial_discount,status,client_pdf_work_description",
       )
       .eq("id", id)
       .is("deleted_at", null)

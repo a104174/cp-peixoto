@@ -58,6 +58,7 @@ function quoteFixture(materialCount = 2): QuoteWithLines {
       profit: "2293.5096",
       real_margin: "0.1048",
       total_hours: "82",
+      status: "active",
       deleted_at: null,
       created_at: timestamp,
       updated_at: timestamp,
@@ -231,6 +232,14 @@ async function logoBytes(): Promise<Uint8Array> {
   );
 }
 
+async function monogramBytes(): Promise<Uint8Array> {
+  return new Uint8Array(
+    await readFile(
+      new URL("../public/brand/cp-peixoto-monogram-black.png", import.meta.url),
+    ),
+  );
+}
+
 async function writeQaFixture(name: string, bytes: Uint8Array): Promise<void> {
   const outputDirectory = process.env.PDF_QA_OUTPUT;
   if (!outputDirectory) return;
@@ -301,7 +310,7 @@ describe("PDF interno e PDF cliente do orçamento", () => {
     const serialized = JSON.stringify(model);
 
     expect(model).toMatchObject({
-      quoteNumber: "CP-2026-0001",
+      quoteNumber: "2026-0001",
       quoteDate: "18.09.2026",
       clientName: "José Müller & Filhos",
       objectDescription: "Revestimento de pavimento industrial",
@@ -323,6 +332,35 @@ describe("PDF interno e PDF cliente do orçamento", () => {
     ]) {
       expect(serialized).not.toContain(privateValue);
     }
+  });
+
+  it("mostra total, desconto e preço final coerentes, sem revelar a dedução fixa", () => {
+    const build = (net_value: string, commercial_discount: string | null) =>
+      buildClientQuotePdfModel(
+        { quote: { ...quoteFixture().quote, net_value, commercial_discount } },
+        "Arbeiten",
+      );
+
+    expect(build("2452", "0.05")).toMatchObject({
+      discount: {
+        total: "CHF 2'581.05",
+        label: "Rabatt 5%",
+        amount: "- CHF 129.05",
+      },
+      pauschalpreis: "CHF 2'452.00",
+    });
+    expect(build("975", "0.025").discount).toEqual({
+      total: "CHF 1'000.00",
+      label: "Rabatt 2.5%",
+      amount: "- CHF 25.00",
+    });
+    for (const rate of [null, "0"]) expect(build("3500", rate).discount).toBeNull();
+    expect(build("0", "0.05").discount).toBeNull();
+
+    // 3'604 com 104 de dedução fixa e sem desconto: só aparece o preço final.
+    const deducted = build("3500", "0");
+    expect(deducted.pauschalpreis).toBe("CHF 3'500.00");
+    expect(JSON.stringify(deducted)).not.toMatch(/3'604|104/);
   });
 
   it("não inclui notas internas em nenhum dos modelos PDF", () => {
@@ -393,6 +431,7 @@ describe("PDF interno e PDF cliente do orçamento", () => {
         description: "Beschichtung Produktionsfläche",
         project_location: undefined,
         net_value: 2452,
+        commercial_discount: 0.05,
         client_pdf_work_description: null,
       },
     };
@@ -408,7 +447,7 @@ describe("PDF interno e PDF cliente do orçamento", () => {
 
     const logo = await logoBytes();
     const internalBytes = await renderInternalQuotePdf(internalModel, logo);
-    const clientBytes = await renderCustomerQuotePdf(clientModel, logo);
+    const clientBytes = await renderCustomerQuotePdf(clientModel, await monogramBytes());
     await expectA4(internalBytes);
     await expectA4(clientBytes);
     await writeQaFixture("interno-numericos.pdf", internalBytes);
@@ -467,10 +506,20 @@ describe("PDF interno e PDF cliente do orçamento", () => {
         "Auftragen der ersten Grundierungsschicht.",
       ].join("\n"),
     );
-    const clientBytes = await renderCustomerQuotePdf(clientModel, logo);
+    const clientBytes = await renderCustomerQuotePdf(clientModel, await monogramBytes());
     const clientDocument = await expectA4(clientBytes);
     pageCounts["client-offerte.pdf"] = clientDocument.getPageCount();
     await writeQaFixture("client-offerte.pdf", clientBytes);
+
+    const longClientBytes = await renderCustomerQuotePdf(
+      buildClientQuotePdfModel(
+        { quote: customerSource.quote },
+        Array.from({ length: 45 }, (_, index) => `Arbeitsschritt ${index + 1}`).join("\n"),
+      ),
+      await monogramBytes(),
+    );
+    expect((await expectA4(longClientBytes)).getPageCount()).toBe(2);
+    await writeQaFixture("client-lang.pdf", longClientBytes);
 
     expect(pageCounts["client-offerte.pdf"]).toBe(1);
     expect(pageCounts["interno-grande.pdf"]).toBeGreaterThan(1);

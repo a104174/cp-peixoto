@@ -37,6 +37,7 @@ export type PdfRuntimeClientSource = {
       | "description"
       | "project_location"
       | "net_value"
+      | "commercial_discount"
       | "client_pdf_work_description"
     >
   >;
@@ -49,6 +50,8 @@ export type ClientQuotePdfModel = {
   objectDescription: string | null;
   projectLocation: string | null;
   workDescription: string[];
+  /** Only present when the customer actually gets a discount. */
+  discount: { total: string; label: string; amount: string } | null;
   pauschalpreis: string;
 };
 
@@ -70,6 +73,31 @@ export function formatSwissAmount(value: string | number | null | undefined): st
   return `${integer.replace(/\B(?=(\d{3})+(?!\d))/g, "'")}.${fraction}`;
 }
 
+/**
+ * The total shown to the customer is derived from the final price and the
+ * discount rate, so the three figures always add up. It equals the gross price
+ * used in the quote unless there is a fixed deduction, which is internal and is
+ * therefore already taken off the total instead of being shown.
+ */
+function clientDiscount(
+  netValue: string | number | null | undefined,
+  discountRate: string | number | null | undefined,
+): ClientQuotePdfModel["discount"] {
+  const net = decimalValue(netValue);
+  const rate = decimalValue(discountRate);
+  if (net.lte(0) || rate.lte(0) || rate.gte(1)) return null;
+
+  const total = net.div(new Decimal(1).sub(rate)).toDecimalPlaces(2);
+  const amount = total.sub(net.toDecimalPlaces(2));
+  if (amount.lte(0)) return null;
+
+  return {
+    total: `CHF ${formatSwissAmount(total.toString())}`,
+    label: `Rabatt ${rate.mul(100).toDecimalPlaces(2).toString()}%`,
+    amount: `- CHF ${formatSwissAmount(amount.toString())}`,
+  };
+}
+
 export function buildClientQuotePdfModel(
   source: PdfRuntimeClientSource,
   workDescription: unknown,
@@ -77,7 +105,7 @@ export function buildClientQuotePdfModel(
   const { quote } = source;
 
   return {
-    quoteNumber: asText(quote.quote_number),
+    quoteNumber: asText(quote.quote_number).replace(/^CP-/i, ""),
     quoteDate: formatDate(quote.quote_date),
     clientName: cleanText(quote.client_name_snapshot) ?? "",
     objectDescription: cleanText(quote.description),
@@ -86,6 +114,7 @@ export function buildClientQuotePdfModel(
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean),
+    discount: clientDiscount(quote.net_value, quote.commercial_discount),
     pauschalpreis: `CHF ${formatSwissAmount(quote.net_value)}`,
   };
 }

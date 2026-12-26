@@ -3,6 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BackofficeIcon } from "@/components/backoffice/backoffice-icon";
+import { QuoteStatusBadge } from "@/components/backoffice/quote-status-badge";
+import {
+  groupQuotesByStatus,
+  QUOTE_STATUSES,
+  QUOTE_STATUS_PLURAL_LABELS,
+} from "@/domain/quotes/status";
 import { formatMoney, formatPercent } from "@/domain/quotes/format";
 import { getClientWithQuotes } from "@/lib/backoffice/data";
 
@@ -22,6 +28,13 @@ function displayValue(value: string | null): string {
   return value?.trim() || "—";
 }
 
+function sumNetValue(quotes: { net_value: string }[]): Decimal {
+  return quotes.reduce(
+    (total, quote) => total.plus(quote.net_value),
+    new Decimal(0),
+  );
+}
+
 export default async function ClientDetailPage({
   params,
 }: {
@@ -34,10 +47,8 @@ export default async function ClientDetailPage({
   if (!data) notFound();
 
   const { client, quotes } = data;
-  const totalNetValue = quotes.reduce(
-    (total, quote) => total.plus(quote.net_value),
-    new Decimal(0),
-  );
+  const totalNetValue = sumNetValue(quotes);
+  const quotesByStatus = groupQuotesByStatus(quotes);
   const newQuoteHref = `/backoffice/orcamentos/novo?client=${encodeURIComponent(client.id)}`;
 
   return (
@@ -83,6 +94,16 @@ export default async function ClientDetailPage({
           <strong>{formatDate(quotes[0]?.quote_date ?? null)}</strong>
           <small>{quotes[0]?.quote_number ?? "Ainda sem orçamentos"}</small>
         </div>
+      </div>
+
+      <div aria-label="Orçamentos por estado" className="bo-client-summary bo-client-status-summary">
+        {QUOTE_STATUSES.map((status) => (
+          <div className={`bo-client-summary-card is-quote-${status}`} key={status}>
+            <span>{QUOTE_STATUS_PLURAL_LABELS[status]}</span>
+            <strong>{quotesByStatus[status].length}</strong>
+            <small>{formatMoney(sumNetValue(quotesByStatus[status]).toString())}</small>
+          </div>
+        ))}
       </div>
 
       <div className="bo-client-detail-layout">
@@ -140,6 +161,7 @@ export default async function ClientDetailPage({
             <>
               <div aria-hidden="true" className="bo-client-quote-list-header">
                 <span>N.º orçamento</span>
+                <span>Estado</span>
                 <span>Local / obra</span>
                 <span>Data</span>
                 <span>Valor líquido</span>
@@ -151,6 +173,10 @@ export default async function ClientDetailPage({
                     <span className="bo-client-quote-cell">
                       <small>N.º orçamento</small>
                       <strong>{quote.quote_number}</strong>
+                    </span>
+                    <span className="bo-client-quote-cell">
+                      <small>Estado</small>
+                      <QuoteStatusBadge status={quote.status} />
                     </span>
                     <span className="bo-client-quote-cell">
                       <small>Local / obra</small>

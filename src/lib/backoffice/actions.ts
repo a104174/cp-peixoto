@@ -8,6 +8,7 @@ import { clientInputSchema, materialInputSchema, quoteDraftSchema } from "./sche
 import { getAuthenticatedSupabase } from "@/lib/supabase/server";
 import { withPerf, type PerfTimer } from "@/lib/backoffice/perf";
 import type { MaterialInsert } from "@/lib/supabase/database.types";
+import { isQuoteStatus, QUOTE_STATUS_LABELS } from "@/domain/quotes/status";
 import type { QuoteDraft } from "@/domain/quotes/types";
 import { quotePersistPayload } from "./quote-payload";
 import {
@@ -38,6 +39,24 @@ function authRequired(): ActionResult {
     code: "AUTH_REQUIRED",
     message: "A sua sessão expirou. Inicie sessão novamente.",
   };
+}
+
+// Raised by the database when something tries to change a paid quote.
+const PAID_QUOTE_ERROR_CODE = "CP001";
+
+function quoteLocked(): ActionResult & { success: false } {
+  return {
+    success: false,
+    code: "QUOTE_LOCKED",
+    message: "Este orçamento já foi pago e não pode ser alterado.",
+  };
+}
+
+function revalidateQuotePages() {
+  revalidatePath("/backoffice", "page");
+  revalidatePath("/backoffice/orcamentos", "page");
+  revalidatePath("/backoffice/orcamentos/[id]", "page");
+  revalidatePath("/backoffice/clientes/[id]", "page");
 }
 
 function logDatabaseError(operation: string, error: { code?: string; message: string }) {
@@ -422,6 +441,7 @@ export async function saveQuoteAction(input: unknown): Promise<SaveQuoteResult> 
     });
     perf.mark("rpc", { rows: data ? 1 : 0, ok: !error && Boolean(data) });
 
+    if (error?.code === PAID_QUOTE_ERROR_CODE) return quoteLocked();
     if (error || !data) {
       if (error) logDatabaseError("save quote", error);
       return {
@@ -458,6 +478,7 @@ export async function deleteQuoteAction(id: string): Promise<ActionResult> {
     });
     perf.mark("rpc", { rows: data ? 1 : 0, ok: !error });
 
+    if (error?.code === PAID_QUOTE_ERROR_CODE) return quoteLocked();
     if (error) {
       logDatabaseError("delete quote", error);
       return {
@@ -474,15 +495,59 @@ export async function deleteQuoteAction(id: string): Promise<ActionResult> {
       };
     }
 
-    revalidatePath("/backoffice", "page");
-    revalidatePath("/backoffice/orcamentos", "page");
-    revalidatePath("/backoffice/orcamentos/[id]", "page");
-    revalidatePath("/backoffice/clientes/[id]", "page");
+    revalidateQuotePages();
 
     return {
       success: true,
       id: parsedId.data,
       message: "Orçamento eliminado.",
+    };
+  });
+}
+
+export async function setQuoteStatusAction(
+  id: string,
+  status: unknown,
+): Promise<ActionResult> {
+  return withPerf("quote.status", async (perf) => {
+    const authenticated = await getAuthenticatedSupabase();
+    perf.mark("auth", { authenticated: Boolean(authenticated) });
+    if (!authenticated) return authRequired();
+
+    if (!isQuoteStatus(status)) {
+      return { success: false, code: "VALIDATION_ERROR", message: "Estado inválido." };
+    }
+
+    const notFound: ActionResult = {
+      success: false,
+      code: "NOT_FOUND",
+      message: "Orçamento não encontrado.",
+    };
+    const parsedId = z.string().uuid().safeParse(id);
+    if (!parsedId.success) return notFound;
+
+    const { data, error } = await authenticated.client.rpc("set_quote_status", {
+      target_quote_id: parsedId.data,
+      new_status: status,
+    });
+    perf.mark("rpc", { rows: data ? 1 : 0, ok: !error });
+
+    if (error?.code === PAID_QUOTE_ERROR_CODE) return quoteLocked();
+    if (error) {
+      logDatabaseError("set quote status", error);
+      return {
+        success: false,
+        code: "SAVE_FAILED",
+        message: "Não foi possível alterar o estado. Tente novamente.",
+      };
+    }
+    if (!data) return notFound;
+
+    revalidateQuotePages();
+    return {
+      success: true,
+      id: parsedId.data,
+      message: `Estado alterado para ${QUOTE_STATUS_LABELS[status]}.`,
     };
   });
 }

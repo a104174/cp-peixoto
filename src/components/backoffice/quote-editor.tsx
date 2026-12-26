@@ -43,6 +43,7 @@ import {
   formatPercent,
   rateToDecimalInput,
 } from "@/domain/quotes/format";
+import type { QuoteStatus } from "@/domain/quotes/status";
 import type {
   QuoteDraft,
   QuoteLaborDraft,
@@ -63,9 +64,11 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { FormFieldError } from "./form-field-error";
 import { BackofficeIcon } from "./backoffice-icon";
 import { QuotePdfButton } from "./quote-pdf-button";
+import { QuoteStatusControl } from "./quote-status-control";
 
 type QuoteEditorProps = {
   initialDraft: QuoteDraft;
+  initialStatus?: QuoteStatus;
   initialClientPdfWorkDescription?: string | null;
   clients: ClientSummary[];
   materials: MaterialSummary[];
@@ -155,6 +158,7 @@ function resizeTextareaToContent(textarea: HTMLTextAreaElement | null) {
 
 export function QuoteEditor({
   initialDraft,
+  initialStatus = "active",
   initialClientPdfWorkDescription = null,
   clients,
   materials,
@@ -162,6 +166,8 @@ export function QuoteEditor({
 }: QuoteEditorProps) {
   const router = useRouter();
   const [draft, setDraft] = useState(initialDraft);
+  const [status, setStatus] = useState(initialStatus);
+  const isLocked = status === "paid";
   const [clientQuery, setClientQuery] = useState(() => {
     const client = clients.find((item) => item.id === initialDraft.clientId);
     return client?.name ?? "";
@@ -682,13 +688,14 @@ export function QuoteEditor({
             <BackofficeIcon name="arrow" size={13} />
             <span>{draft.quoteNumber ?? "Novo"}</span>
           </nav>
-          <h1>{draft.id ? `Editar ${draft.quoteNumber}` : "Novo orçamento"}</h1>
-          <p className="bo-muted">Preencha os dados da obra e construa o cálculo por secções.</p>
+          <h1>{draft.id ? `${isLocked ? "Orçamento" : "Editar"} ${draft.quoteNumber}` : "Novo orçamento"}</h1>
+          <p className="bo-muted">{isLocked ? "Consulta do orçamento guardado." : "Preencha os dados da obra e construa o cálculo por secções."}</p>
         </div>
         <div className="bo-heading-actions">
           {draft.id && draft.quoteNumber ? (
             <QuotePdfButton
               disabled={isDirty || isPending}
+              locked={isLocked}
               initialWorkDescription={initialClientPdfWorkDescription}
               onError={(message) =>
                 setFeedback({ type: "error", message })
@@ -697,7 +704,7 @@ export function QuoteEditor({
               quoteId={draft.id}
             />
           ) : null}
-          {draft.id && draft.quoteNumber ? (
+          {draft.id && draft.quoteNumber && !isLocked ? (
             <details className="bo-quote-more-actions">
               <summary className="bo-button bo-button-secondary">
                 <BackofficeIcon name="menu" size={15} /> Mais ações
@@ -717,11 +724,25 @@ export function QuoteEditor({
               </div>
             </details>
           ) : null}
-          <button className="bo-button bo-button-primary" disabled={isPending} onClick={save} type="button">
-            <BackofficeIcon name="save" size={16} /> {isPending ? "A guardar…" : "Guardar orçamento"}
-          </button>
+          {!isLocked ? (
+            <button className="bo-button bo-button-primary" disabled={isPending} onClick={save} type="button">
+              <BackofficeIcon name="save" size={16} /> {isPending ? "A guardar…" : "Guardar orçamento"}
+            </button>
+          ) : null}
         </div>
       </div>
+
+      {draft.id && draft.quoteNumber ? (
+        <QuoteStatusControl
+          disabled={isPending || isDeletingQuote}
+          hasUnsavedChanges={isDirty}
+          onChanged={setStatus}
+          onFeedback={setFeedback}
+          quoteId={draft.id}
+          quoteNumber={draft.quoteNumber}
+          status={status}
+        />
+      ) : null}
 
       <section aria-labelledby="quote-internal-notes-label" className="bo-quote-internal-notes">
         <div className="bo-quote-internal-notes-header">
@@ -755,6 +776,7 @@ export function QuoteEditor({
             resizeTextareaToContent(event.currentTarget);
             updateHeader("internalNotes", event.currentTarget.value);
           }}
+          disabled={isLocked}
           placeholder="Ex.: aguardar resposta, obra concluída, pagamento pendente..."
           rows={3}
           value={draft.internalNotes}
@@ -776,7 +798,7 @@ export function QuoteEditor({
       ) : null}
 
       <div className="bo-quote-layout">
-        <div className="bo-quote-main">
+        <fieldset className="bo-quote-main" disabled={isLocked}>
           <section className="bo-card bo-section" aria-labelledby="quote-project-heading" id="quote-project">
             <div className="bo-section-heading">
               <div>
@@ -1279,7 +1301,7 @@ export function QuoteEditor({
             {hasLoss ? <p className="bo-warning bo-warning-error">Este orçamento apresenta prejuízo com os valores atuais.</p> : null}
             {!hasLoss && belowDesiredMargin ? <p className="bo-warning">A margem real está abaixo da margem pretendida.</p> : null}
           </section>
-        </div>
+        </fieldset>
 
         <aside className="bo-quote-summary" aria-label="Resumo financeiro">
           <div className="bo-summary-header">
@@ -1287,17 +1309,19 @@ export function QuoteEditor({
             <h2>{draft.quoteNumber ?? "Novo orçamento"}</h2>
           </div>
           <SummaryMetrics calculation={calculation} compact manualGross={draft.manualGross} />
-          <button className="bo-button bo-button-primary bo-summary-save" disabled={isPending} onClick={save} type="button">
-            <BackofficeIcon name="save" size={16} /> {isPending ? "A guardar…" : "Guardar orçamento"}
-          </button>
+          {!isLocked ? (
+            <button className="bo-button bo-button-primary bo-summary-save" disabled={isPending} onClick={save} type="button">
+              <BackofficeIcon name="save" size={16} /> {isPending ? "A guardar…" : "Guardar orçamento"}
+            </button>
+          ) : null}
         </aside>
       </div>
-      <div className="bo-mobile-save-bar">
+      {!isLocked ? <div className="bo-mobile-save-bar">
         <div><span>{draft.quoteNumber ?? "Novo orçamento"}</span><strong>{formatMoney(calculation.netValue)}</strong></div>
         <button className="bo-button bo-button-primary" disabled={isPending} onClick={save} type="button">
           <BackofficeIcon name="save" size={16} /> {isPending ? "A guardar…" : "Guardar"}
         </button>
-      </div>
+      </div> : null}
       {quickMaterialRowId && quickMaterialForm ? (
         <QuickMaterialDialog
           errors={quickMaterialErrors}

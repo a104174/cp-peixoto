@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { BackofficeIcon } from "@/components/backoffice/backoffice-icon";
 import { ConfirmDialog } from "@/components/backoffice/confirm-dialog";
+import { QuoteStatusBadge } from "@/components/backoffice/quote-status-badge";
 import { formatMoney, formatNumber } from "@/domain/quotes/format";
 import { deleteQuoteAction } from "@/lib/backoffice/actions";
 import type { QuoteListItem } from "@/lib/backoffice/data";
@@ -100,7 +101,7 @@ export function QuoteList({
       {visibleQuotes.length === 0 ? (
         <div className="bo-empty-state">
           <h2>{hasQuery ? "Nenhum orçamento encontrado" : "Ainda não existem orçamentos"}</h2>
-          <p>{hasQuery ? "Tente outro termo de pesquisa." : "Crie o primeiro orçamento para começar o histórico."}</p>
+          <p>{hasQuery ? "Tente outra pesquisa ou outro estado." : "Crie o primeiro orçamento para começar o histórico."}</p>
           {!hasQuery ? (
             <Link className="bo-button bo-button-secondary" href="/backoffice/orcamentos/novo">
               + Novo orçamento
@@ -113,6 +114,7 @@ export function QuoteList({
             <thead>
               <tr>
                 <th>N.º orçamento</th>
+                <th>Estado</th>
                 <th>Data</th>
                 <th>Cliente</th>
                 <th>Local da obra</th>
@@ -130,6 +132,7 @@ export function QuoteList({
                       {quote.quote_number}
                     </Link>
                   </td>
+                  <td data-label="Estado"><QuoteStatusBadge status={quote.status} /></td>
                   <td data-label="Data">{formatDate(quote.quote_date)}</td>
                   <td data-label="Cliente">
                     {quote.client_id ? (
@@ -147,20 +150,22 @@ export function QuoteList({
                       <Link className="bo-link-button" href={`/backoffice/orcamentos/${quote.id}`}>
                         Abrir <BackofficeIcon name="arrow" size={14} />
                       </Link>
-                      <button
-                        aria-label={`Eliminar orçamento ${quote.quote_number}`}
-                        className="bo-icon-button bo-quote-list-delete"
-                        onClick={(event) => {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          setFeedback(null);
-                          setQuoteToDelete(quote);
-                        }}
-                        title="Eliminar orçamento"
-                        type="button"
-                      >
-                        <BackofficeIcon name="trash" size={16} />
-                      </button>
+                      {quote.status !== "paid" ? (
+                        <button
+                          aria-label={`Eliminar orçamento ${quote.quote_number}`}
+                          className="bo-icon-button bo-quote-list-delete"
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setFeedback(null);
+                            setQuoteToDelete(quote);
+                          }}
+                          title="Eliminar orçamento"
+                          type="button"
+                        >
+                          <BackofficeIcon name="trash" size={16} />
+                        </button>
+                      ) : null}
                     </div>
                   </td>
                 </tr>

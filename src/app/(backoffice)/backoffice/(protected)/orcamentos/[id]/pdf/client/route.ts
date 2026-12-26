@@ -1,5 +1,5 @@
 import { getClientQuotePdfSource } from "@/lib/backoffice/data";
-import { loadQuotePdfLogo } from "@/lib/backoffice/pdf/assets";
+import { loadClientQuotePdfMonogram } from "@/lib/backoffice/pdf/assets";
 import {
   buildClientQuotePdfModel,
   clientQuotePdfFilename,
@@ -47,9 +47,9 @@ export async function POST(
   }
 
   try {
-    const [loaded, logo] = await Promise.all([
+    const [loaded, monogram] = await Promise.all([
       getClientQuotePdfSource(id, authenticated),
-      loadQuotePdfLogo(),
+      loadClientQuotePdfMonogram(),
     ]);
     if (!loaded.source) {
       return Response.json(
@@ -58,19 +58,24 @@ export async function POST(
       );
     }
 
-    const description = body.workDescription;
+    // A paid quote is frozen: once it has a description, that is the one used.
+    const { status, client_pdf_work_description: savedDescription } = loaded.source.quote;
+    const lockedDescription = status === "paid" ? savedDescription : null;
+    const description = lockedDescription ?? body.workDescription;
     const model = buildClientQuotePdfModel(loaded.source, description);
-    const pdf = await renderCustomerQuotePdf(model, logo);
-    const { data: saved, error: saveError } = await authenticated.client.rpc(
-      "save_client_pdf_work_description",
-      { target_quote_id: id, work_description: description },
-    );
-    if (saveError) throw saveError;
-    if (!saved) {
-      return Response.json(
-        { message: "Orçamento não encontrado." },
-        { status: 404 },
+    const pdf = await renderCustomerQuotePdf(model, monogram);
+    if (lockedDescription === null) {
+      const { data: saved, error: saveError } = await authenticated.client.rpc(
+        "save_client_pdf_work_description",
+        { target_quote_id: id, work_description: description },
       );
+      if (saveError) throw saveError;
+      if (!saved) {
+        return Response.json(
+          { message: "Orçamento não encontrado." },
+          { status: 404 },
+        );
+      }
     }
 
     const filename = clientQuotePdfFilename(model.quoteNumber, model.clientName);
